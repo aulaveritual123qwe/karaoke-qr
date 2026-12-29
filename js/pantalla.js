@@ -78,7 +78,6 @@ function startKaraoke() {
   $('mainView').classList.remove('hidden');
   loadYouTubeApi();
   connectLive();
-  renderIdleQr();
 }
 
 async function dj(action, body = {}) {
@@ -113,7 +112,7 @@ function render() {
   const cur = current();
   const list = waiting();
 
-  $('nowSinger').textContent = cur ? `🎤 ${cur.singer} · ${cur.table}` : '—';
+  $('nowSinger').textContent = cur ? `🎤 ${cur.singer}${cur.table ? ' · ' + cur.table : ''}` : '—';
   $('nowTitle').textContent = cur ? cur.title : list.length ? 'Preparando…' : 'Esperando canciones';
   $('waitCount').textContent = list.length;
   $('idleOverlay').classList.toggle('hidden', !!cur);
@@ -129,7 +128,7 @@ function render() {
       <article class="side-item">
         <div class="queue-pos">${i + 1}</div>
         <div class="side-info">
-          <strong>${esc(s.singer)} <span class="muted">· ${esc(s.table)}</span></strong>
+          <strong>${esc(s.singer)}${s.table ? ` <span class="muted">· ${esc(s.table)}</span>` : ''}</strong>
           <span>${esc(s.title)}</span>
         </div>
         <div class="side-actions">
@@ -234,24 +233,13 @@ function baseUrl() {
   return location.origin + '/';
 }
 
-function renderIdleQr() {
-  const show = () => {
-    if (typeof QRCode === 'undefined') return;
-    $('idleQr').innerHTML = '';
-    new QRCode($('idleQr'), { text: baseUrl(), width: 220, height: 220, colorDark: '#0F111A', colorLight: '#FFFFFF' });
-    $('idleUrl').textContent = baseUrl().replace(/^https?:\/\//, '').replace(/\/$/, '');
-  };
-  // esperar un momento a /api/info para usar la IP del WiFi en local
-  setTimeout(show, 600);
-}
-
+// QR para imprimir en la carta. La mesa es opcional.
 function makeTableQr(name) {
-  if (!name) return;
   if (typeof QRCode === 'undefined') return toast('Se necesita internet para generar el QR');
-  const url = `${baseUrl()}?mesa=${encodeURIComponent(name)}`;
+  const url = name ? `${baseUrl()}?mesa=${encodeURIComponent(name)}` : baseUrl();
   $('qrCanvas').innerHTML = '';
   new QRCode($('qrCanvas'), { text: url, width: 170, height: 170, colorDark: '#0F111A', colorLight: '#FFFFFF', correctLevel: QRCode.CorrectLevel.H });
-  $('qrLabel').textContent = name;
+  $('qrLabel').textContent = name || 'Pide tu canción';
   $('qrOut').classList.remove('hidden');
 }
 
@@ -262,7 +250,7 @@ function downloadQr() {
   if (!dataUrl) return;
   const a = document.createElement('a');
   a.href = dataUrl;
-  a.download = `QR-${$('qrLabel').textContent.replace(/\s+/g, '-').toLowerCase()}.png`;
+  a.download = 'QR-karaoke-carta.png';
   a.click();
 }
 

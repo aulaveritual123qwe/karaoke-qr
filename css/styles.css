@@ -927,3 +927,6 @@ html, body {
 }
 .tap-overlay.hidden { display: none; }
 .screen-lock.hidden { display: none; }
+
+.idle-text.center { text-align: center; }
+.idle-logo { width: 90px; height: 90px; margin: 0 auto 18px; display: block; filter: drop-shadow(0 6px 20px rgba(230, 30, 42, 0.45)); }

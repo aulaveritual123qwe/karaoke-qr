@@ -48,11 +48,10 @@
 
         <!-- Cuando no hay canciones -->
         <div id="idleOverlay" class="idle-overlay">
-          <div class="idle-qr" id="idleQr"></div>
-          <div class="idle-text">
-            <h2>¡Escanea y pide tu canción!</h2>
-            <p>Busca cualquier canción de YouTube desde tu celular.</p>
-            <p id="idleUrl" class="idle-url"></p>
+          <div class="idle-text center">
+            <img src="./icons/logo-mark.svg" alt="" class="idle-logo" />
+            <h2>Esperando canciones…</h2>
+            <p>Pide la tuya escaneando el QR de la carta.</p>
           </div>
         </div>
 
@@ -89,16 +88,16 @@
       <div id="nextList" class="side-list"></div>
 
       <details class="qr-tools">
-        <summary>QR para las mesas</summary>
+        <summary>QR para la carta</summary>
         <form id="qrForm" class="manual-form">
-          <input type="text" id="qrTableInput" value="Mesa 1" maxlength="24" required />
+          <input type="text" id="qrTableInput" placeholder="Mesa (opcional)" maxlength="24" />
           <button type="submit" class="btn btn-primary btn-sm">Generar</button>
         </form>
         <div id="qrOut" class="qr-gen-output hidden">
           <div class="qr-print-card">
             <div class="qr-print-brand"><img src="./icons/logo-mark.svg" alt="" /><span>KARAOKE QR</span></div>
             <div id="qrCanvas" class="qr-canvas-wrap"></div>
-            <h4 id="qrLabel">Mesa 1</h4>
+            <h4 id="qrLabel">Pide tu canción</h4>
             <p>Escanea para pedir tu canción</p>
           </div>
           <div class="qr-gen-buttons">

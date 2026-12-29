@@ -278,7 +278,7 @@ async function handleApi(req, res, url) {
     const videoId = clip(b.videoId, 11);
     const song = {
       id: 'song-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      table: clip(b.table, 24) || 'Sin mesa',
+      table: clip(b.table, 24),
       singer: clip(b.singer, 30),
       videoId,
       title: clip(b.title, 120),

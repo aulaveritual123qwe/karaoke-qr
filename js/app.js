@@ -51,7 +51,7 @@ document.addEventListener('DOMContentLoaded', () => {
   );
 
   updateTableUI();
-  switchView(state.table ? 'search' : 'table');
+  switchView('search'); // el QR de la carta entra directo a pedir
   connectLive();
 });
 
@@ -64,6 +64,7 @@ function setTable(name) {
 
 function updateTableUI() {
   const pill = $('tableBadgeBtn');
+  pill.classList.toggle('hidden', !state.table); // la mesa es opcional
   pill.classList.toggle('connected', !!state.table);
   pill.classList.toggle('disconnected', !state.table);
   $('tableBadgeLabel').textContent = state.table || 'Sin mesa';
@@ -93,7 +94,7 @@ function renderQueue() {
   const playing = state.queue.find((s) => s.status === 'playing');
   const waiting = state.queue.filter((s) => s.status === 'waiting');
 
-  $('nowPlayingTable').textContent = playing ? playing.table : '—';
+  $('nowPlayingTable').textContent = playing && playing.table ? playing.table : 'En vivo';
   $('nowPlayingTitle').textContent = playing ? playing.title : 'Escenario libre';
   $('nowPlayingSinger').textContent = playing ? `🎤 ${playing.singer}` : '¡Pide una canción y sube a cantar!';
 
@@ -126,7 +127,7 @@ function renderQueue() {
           <img class="thumb-sm" src="https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/default.jpg" alt="" loading="lazy" />
           <div class="queue-info">
             <h4>${escapeHtml(s.title)}</h4>
-            <div class="queue-artist"><strong>${escapeHtml(s.singer)}</strong> · ${escapeHtml(s.table)}</div>
+            <div class="queue-artist"><strong>${escapeHtml(s.singer)}</strong>${s.table ? ' · ' + escapeHtml(s.table) : ''}</div>
             ${mine ? '<span class="meta-tag accent">Tu pedido</span>' : ''}
           </div>
         </article>`;
@@ -187,10 +188,6 @@ async function requestSong(video, btn) {
     $('singerName').focus();
     return showToast('Primero escribe tu nombre');
   }
-  if (!state.table) {
-    switchView('table');
-    return showToast('Primero indica tu mesa');
-  }
   localStorage.setItem(KEYS.SINGER, singer);
 
   btn.disabled = true;
@@ -198,7 +195,7 @@ async function requestSong(video, btn) {
     const res = await fetch('./api/songs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...video, singer, table: state.table })
+      body: JSON.stringify({ ...video, singer, table: state.table || '' })
     });
     const song = await res.json();
     if (!res.ok) throw new Error(song.error);

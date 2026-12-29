@@ -6,7 +6,8 @@ Aplicación Web Progresiva (**PWA**) lista para usar y mejorar, diseñada para q
 
 ## ✨ Cómo funciona
 
-1. **El invitado escanea el QR** de su mesa con la cámara del celular → se abre la app.
+1. **El invitado escanea el QR de la carta** con la cámara del celular → entra directo a pedir canciones.
+   El QR listo para imprimir está en **`qr-carta.png`**.
 2. Escribe su nombre y **busca cualquier canción** (se busca en YouTube, versiones karaoke).
 3. Pulsa **Pedir** → entra a la cola, en el orden en que se pidió.
 4. La **Pantalla del DJ / TV** (`/pantalla`) reproduce los videos uno tras otro, sola.
