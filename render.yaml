@@ -7,6 +7,4 @@ services:
     buildCommand: "echo sin dependencias"
     startCommand: node server.js
     healthCheckPath: /api/health
-    envVars:
-      - key: DJ_PIN
-        sync: false   # Render te pedirá escribir tu PIN secreto al crear el servicio
+    # Opcional: agrega DJ_PIN en Environment si quieres proteger la pantalla del DJ
