@@ -1,10 +1,12 @@
-const CACHE_NAME = 'karaoke-qr-pwa-v2';
+const CACHE_NAME = 'karaoke-qr-pwa-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
   './css/styles.css',
   './js/app.js',
+  './pantalla.html',
+  './js/pantalla.js',
   './icons/logo-mark.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

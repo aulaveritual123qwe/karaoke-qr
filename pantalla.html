@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0F111A" />
+  <meta name="robots" content="noindex" />
+  <title>Karaoke QR — Pantalla del DJ</title>
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/styles.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+  <script src="./js/pantalla.js" defer></script>
+</head>
+<body class="screen-body">
+
+  <!-- ========== Bloqueo con PIN ========== -->
+  <section id="lockView" class="screen-lock">
+    <div class="card lock-card">
+      <img src="./icons/logo-mark.svg" alt="" class="lock-logo" />
+      <h2>Pantalla del DJ</h2>
+      <p class="muted">Aquí se reproducen los videos de karaoke en el orden en que se pidieron.</p>
+      <form id="pinForm" class="pin-form">
+        <input type="password" id="pinInput" inputmode="numeric" maxlength="12" placeholder="PIN del DJ" required autocomplete="off" />
+        <button type="submit" class="btn btn-primary">Entrar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ========== Pantalla principal ========== -->
+  <section id="mainView" class="screen-main hidden">
+    <div class="stage">
+      <div class="player-frame">
+        <div id="player"></div>
+
+        <!-- Cuando no hay canciones -->
+        <div id="idleOverlay" class="idle-overlay">
+          <div class="idle-qr" id="idleQr"></div>
+          <div class="idle-text">
+            <h2>¡Escanea y pide tu canción!</h2>
+            <p>Busca cualquier canción de YouTube desde tu celular.</p>
+            <p id="idleUrl" class="idle-url"></p>
+          </div>
+        </div>
+
+        <!-- Aviso de error del video -->
+        <div id="errorOverlay" class="error-overlay hidden">
+          <p>Este video no permite reproducirse aquí 😕</p>
+          <p class="muted">Pasando a la siguiente canción…</p>
+        </div>
+      </div>
+
+      <div class="stage-bar">
+        <div class="stage-now">
+          <span class="live-pill"><span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>CANTANDO</span>
+          <div>
+            <h2 id="nowSinger">—</h2>
+            <p id="nowTitle" class="muted">Esperando canciones</p>
+          </div>
+        </div>
+        <div class="stage-controls">
+          <button id="nextBtn" class="btn btn-primary">⏭ Siguiente</button>
+          <button id="fullBtn" class="btn btn-secondary" title="Pantalla completa">⛶</button>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="side-head">
+        <h3>Siguen</h3>
+        <span id="waitCount" class="chip-table">0</span>
+      </div>
+      <div id="nextList" class="side-list"></div>
+
+      <details class="qr-tools">
+        <summary>QR para las mesas</summary>
+        <form id="qrForm" class="manual-form">
+          <input type="text" id="qrTableInput" value="Mesa 1" maxlength="24" required />
+          <button type="submit" class="btn btn-primary btn-sm">Generar</button>
+        </form>
+        <div id="qrOut" class="qr-gen-output hidden">
+          <div class="qr-print-card">
+            <div class="qr-print-brand"><img src="./icons/logo-mark.svg" alt="" /><span>KARAOKE QR</span></div>
+            <div id="qrCanvas" class="qr-canvas-wrap"></div>
+            <h4 id="qrLabel">Mesa 1</h4>
+            <p>Escanea para pedir tu canción</p>
+          </div>
+          <div class="qr-gen-buttons">
+            <button id="qrDownload" class="btn btn-outline btn-sm" type="button">Descargar PNG</button>
+            <button id="qrPrint" class="btn btn-secondary btn-sm" type="button">Imprimir</button>
+          </div>
+        </div>
+      </details>
+    </aside>
+  </section>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

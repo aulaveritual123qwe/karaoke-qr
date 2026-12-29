@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#E61E2A" />
-  <meta name="description" content="Escanea el QR de tu mesa y pide canciones para cantar en vivo en el karaoke." />
+  <meta name="description" content="Busca tu canción en YouTube y pídela para cantar en el karaoke." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Karaoke QR" />
 
-  <title>Karaoke Star QR — Pide tu Canción</title>
+  <title>Karaoke QR — Pide tu Canción</title>
 
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" href="./icons/favicon.png" />
@@ -18,363 +18,101 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./css/styles.css" />
-
-  <!-- Librerías ligeras CDN para escaneo y generación de QR -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
   <script src="./js/app.js" defer></script>
 </head>
 <body>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
   <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
 
-  <!-- Header -->
   <header class="app-header">
     <div class="brand">
-      <img src="./icons/logo-mark.svg" alt="Karaoke Star" class="brand-logo" />
+      <img src="./icons/logo-mark.svg" alt="" class="brand-logo" />
       <div class="brand-text">
         <h1>KARAOKE<span>QR</span></h1>
-        <p class="brand-sub">Escanea · Pide · Canta</p>
+        <p class="brand-sub">Busca · Pide · Canta</p>
       </div>
     </div>
-
-    <div class="header-actions">
-      <button id="tableBadgeBtn" class="table-pill disconnected" title="Cambiar mesa">
-        <span class="status-dot"></span>
-        <span id="tableBadgeLabel">Sin mesa</span>
-      </button>
-      <button id="installBtn" class="icon-btn hidden" title="Instalar App PWA" aria-label="Instalar aplicación">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-      </button>
-    </div>
+    <button id="tableBadgeBtn" class="table-pill disconnected" title="Cambiar mesa">
+      <span class="status-dot"></span>
+      <span id="tableBadgeLabel">Sin mesa</span>
+    </button>
   </header>
 
-  <!-- Main Content -->
   <main class="app-main">
 
-    <!-- ==================== VISTA 1: ESCÁNER QR ==================== -->
-    <section id="view-scan" class="view active" aria-label="Escanear código QR">
+    <!-- ========== 1. MESA (solo si no llegó por QR) ========== -->
+    <section id="view-table" class="view" aria-label="Elegir mesa">
       <div class="hero-card">
-        <div class="hero-badge">Paso 1</div>
+        <div class="hero-badge">Bienvenido</div>
         <h2>Escanea el QR de tu mesa</h2>
-        <p>Apunta la cámara al código QR de tu mesa o sala para activar tu acceso y enviar tus canciones al escenario.</p>
-
-        <div class="scanner-shell">
-          <div id="qr-reader" class="qr-reader"></div>
-          <div id="scannerPlaceholder" class="scanner-placeholder">
-            <div class="scan-frame">
-              <span class="corner tl"></span>
-              <span class="corner tr"></span>
-              <span class="corner bl"></span>
-              <span class="corner br"></span>
-              <div class="scan-line"></div>
-              <svg class="qr-center-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <rect x="3" y="3" width="7" height="7" rx="1"/>
-                <rect x="14" y="3" width="7" height="7" rx="1"/>
-                <rect x="3" y="14" width="7" height="7" rx="1"/>
-                <path d="M14 14h3v3h-3zM20 14v3h-3M14 20h3M20 20h.01"/>
-              </svg>
-            </div>
-            <p class="placeholder-hint">Presiona el botón para encender tu cámara</p>
-          </div>
-        </div>
-
-        <div class="scanner-controls">
-          <button id="startScanBtn" class="btn btn-primary btn-lg">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-              <circle cx="12" cy="13" r="4"/>
-            </svg>
-            <span>Activar Cámara QR</span>
-          </button>
-          <button id="stopScanBtn" class="btn btn-secondary btn-lg hidden">
-            Detener Cámara
-          </button>
-        </div>
-
-        <div class="divider"><span>o ingresa manualmente / prueba rápida</span></div>
-
-        <form id="manualTableForm" class="manual-form">
-          <input
-            type="text"
-            id="manualTableInput"
-            placeholder="Ej. Mesa 04, Barra 2, Sala VIP"
-            maxlength="24"
-            autocomplete="off"
-          />
-          <button type="submit" class="btn btn-outline">Conectar</button>
+        <p>Usa la cámara de tu celular para escanear el código QR que está en tu mesa.</p>
+        <div class="divider"><span>o escribe tu mesa</span></div>
+        <form id="tableForm" class="manual-form">
+          <input type="text" id="tableInput" placeholder="Ej. Mesa 4" maxlength="24" autocomplete="off" required />
+          <button type="submit" class="btn btn-primary">Entrar</button>
         </form>
-
-        <button id="demoScanBtn" class="btn btn-ghost btn-sm" type="button">
-          ⚡ Simular escaneo rápido (Mesa 05)
-        </button>
       </div>
     </section>
 
-    <!-- ==================== VISTA 2: SOLICITAR CANCIÓN ==================== -->
-    <section id="view-request" class="view" aria-label="Solicitar canción">
-      <div id="noTableAlert" class="alert-banner hidden">
-        <div>
-          <strong>Aún no has escaneado tu mesa</strong>
-          <p>Escanea tu QR para identificar desde dónde cantas.</p>
-        </div>
-        <button type="button" class="btn btn-sm btn-primary" data-goto="scan">Escanear</button>
-      </div>
-
+    <!-- ========== 2. BUSCAR Y PEDIR ========== -->
+    <section id="view-search" class="view" aria-label="Buscar canción">
       <div class="card">
-        <div class="card-header">
-          <div>
-            <h2>Pedir una Canción</h2>
-            <p class="muted">Tu pedido aparecerá en la cola del DJ al instante.</p>
-          </div>
-          <span class="mic-badge" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-              <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-              <line x1="12" y1="19" x2="12" y2="23"/>
-              <line x1="8" y1="23" x2="16" y2="23"/>
-            </svg>
-          </span>
-        </div>
+        <label for="singerName" class="field-label">Tu nombre</label>
+        <input type="text" id="singerName" class="text-input" placeholder="¿Quién va a cantar?" maxlength="30" autocomplete="name" />
 
-        <form id="songRequestForm" class="request-form">
-          <div class="form-group">
-            <label for="singerName">¿Quién canta? *</label>
-            <input type="text" id="singerName" placeholder="Tu nombre o apodo (ej. Carlos & Lucía)" required maxlength="40" />
+        <form id="searchForm" class="search-row">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" placeholder="Busca canción o artista" maxlength="80" enterkeyhint="search" />
           </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="songTitle">Canción *</label>
-              <input type="text" id="songTitle" placeholder="Ej. De Música Ligera" required maxlength="70" />
-            </div>
-            <div class="form-group">
-              <label for="songArtist">Artista *</label>
-              <input type="text" id="songArtist" placeholder="Ej. Soda Stereo" required maxlength="60" />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label for="songGenre">Género</label>
-              <select id="songGenre">
-                <option value="Rock">Rock</option>
-                <option value="Pop">Pop</option>
-                <option value="Balada">Balada</option>
-                <option value="Salsa">Salsa</option>
-                <option value="Cumbia">Cumbia</option>
-                <option value="Reggaetón">Reggaetón</option>
-                <option value="Clásicos">Clásicos 80s/90s</option>
-                <option value="Otro">Otro</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label for="songKey">Tono</label>
-              <select id="songKey">
-                <option value="Original">Tono Original</option>
-                <option value="+1 tono">Subir +1 tono</option>
-                <option value="+2 tonos">Subir +2 tonos</option>
-                <option value="-1 tono">Bajar -1 tono</option>
-                <option value="-2 tonos">Bajar -2 tonos</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="songNote">Dedicatoria o nota para el DJ (opcional)</label>
-            <input type="text" id="songNote" placeholder="Ej. ¡Feliz cumpleaños Sofía! / Versión acústica" maxlength="90" />
-          </div>
-
-          <button type="submit" class="btn btn-primary btn-lg btn-block">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13"/>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-            </svg>
-            <span>Enviar Canción a la Cola</span>
-          </button>
+          <button type="submit" class="btn btn-primary">Buscar</button>
         </form>
+        <p class="tiny-hint">Buscamos en YouTube versiones karaoke de lo que escribas.</p>
       </div>
 
-      <!-- Catálogo Rápido -->
-      <div class="card">
-        <div class="card-header compact">
-          <div>
-            <h3>Catálogo Popular</h3>
-            <p class="muted">Toca cualquier tema para rellenar el formulario</p>
-          </div>
-        </div>
-        <div class="search-box">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-          </svg>
-          <input type="search" id="catalogSearch" placeholder="Buscar canción o artista..." />
-        </div>
-        <div id="catalogList" class="catalog-grid"></div>
-      </div>
+      <div id="results" class="results-list"></div>
     </section>
 
-    <!-- ==================== VISTA 3: COLA EN VIVO ==================== -->
-    <section id="view-queue" class="view" aria-label="Cola de canciones en vivo">
-      <!-- Cantando ahora -->
-      <div id="nowPlayingCard" class="now-playing-card">
+    <!-- ========== 3. COLA ========== -->
+    <section id="view-queue" class="view" aria-label="Cola de canciones">
+      <div class="now-playing-card">
         <div class="now-playing-top">
           <span class="live-pill">
             <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-            EN ESCENARIO AHORA
+            CANTANDO AHORA
           </span>
-          <span id="nowPlayingTable" class="chip-table">Mesa --</span>
+          <span id="nowPlayingTable" class="chip-table">—</span>
         </div>
-        <div id="nowPlayingBody" class="now-playing-body">
+        <div class="now-playing-body">
           <h2 id="nowPlayingTitle">Escenario libre</h2>
-          <p id="nowPlayingArtist">¡Sé el primero en subir a cantar!</p>
           <div id="nowPlayingSinger" class="now-singer"></div>
         </div>
       </div>
 
-      <!-- Controles de filtro -->
       <div class="queue-header">
         <div>
-          <h3>Próximas en Cola</h3>
-          <p id="queueStats" class="muted">0 canciones esperando</p>
-        </div>
-        <div class="segmented" role="tablist">
-          <button class="seg-btn active" data-filter="all">Todas</button>
-          <button class="seg-btn" data-filter="mine">Mis pedidos</button>
+          <h3>Siguen</h3>
+          <p id="queueStats" class="muted">0 canciones en espera</p>
         </div>
       </div>
-
       <div id="queueList" class="queue-list"></div>
-    </section>
-
-    <!-- ==================== VISTA 4: MODO DJ / CABINA ==================== -->
-    <section id="view-dj" class="view" aria-label="Panel de DJ y Cabina">
-      <!-- Pantalla de PIN -->
-      <div id="djLockCard" class="card lock-card">
-        <div class="lock-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-          </svg>
-        </div>
-        <h2>Cabina del DJ</h2>
-        <p class="muted">Gestiona el orden de las canciones y genera códigos QR para tus mesas.</p>
-        <form id="djPinForm" class="pin-form">
-          <input type="password" id="djPinInput" inputmode="numeric" maxlength="6" placeholder="PIN del DJ" required />
-          <button type="submit" class="btn btn-primary">Entrar</button>
-        </form>
-        <p class="tiny-hint">Solo el personal de cabina conoce este PIN.</p>
-      </div>
-
-      <!-- Panel desbloqueado -->
-      <div id="djPanel" class="hidden">
-        <div class="card">
-          <div class="card-header">
-            <div>
-              <h2>Control de Cabina</h2>
-              <p class="muted">Pasa canciones al escenario o márcalas como cantadas.</p>
-            </div>
-            <button id="djLockBtn" class="btn btn-ghost btn-sm">Bloquear</button>
-          </div>
-
-          <div class="dj-actions-bar">
-            <button id="exportCsvBtn" class="btn btn-outline btn-sm">⬇ Exportar CSV</button>
-            <button id="clearDoneBtn" class="btn btn-ghost btn-sm">Limpiar completadas</button>
-          </div>
-
-          <div id="djQueueList" class="queue-list"></div>
-        </div>
-
-        <!-- Generador de QR para Mesas -->
-        <div class="card">
-          <div class="card-header compact">
-            <div>
-              <h3>Generador de QR para Mesas</h3>
-              <p class="muted">Crea e imprime los QR para que tus clientes escaneen directo a su mesa.</p>
-            </div>
-          </div>
-
-          <form id="qrGenForm" class="manual-form">
-            <input type="text" id="qrGenTableInput" placeholder="Ej. Mesa 01, VIP 3..." value="Mesa 01" maxlength="24" required />
-            <button type="submit" class="btn btn-primary">Generar QR</button>
-          </form>
-
-          <div id="qrGenOutput" class="qr-gen-output hidden">
-            <div class="qr-print-card">
-              <div class="qr-print-brand">
-                <img src="./icons/logo-mark.svg" alt="Logo" />
-                <span>KARAOKE QR</span>
-              </div>
-              <div id="qrCodeCanvas" class="qr-canvas-wrap"></div>
-              <h4 id="qrPrintLabel">Mesa 01</h4>
-              <p>Escanea para pedir tu canción</p>
-            </div>
-            <div class="qr-gen-buttons">
-              <button id="downloadQrBtn" class="btn btn-outline btn-sm" type="button">Descargar PNG</button>
-              <button id="printQrBtn" class="btn btn-secondary btn-sm" type="button">Imprimir</button>
-            </div>
-          </div>
-        </div>
-      </div>
     </section>
   </main>
 
-  <!-- Bottom Navigation Bar -->
-  <nav class="bottom-nav" aria-label="Navegación principal">
-    <button class="nav-item active" data-view="scan">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
-        <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
-        <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
-        <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
-        <line x1="7" y1="12" x2="17" y2="12"/>
-      </svg>
-      <span>Escanear</span>
+  <nav class="bottom-nav two" aria-label="Navegación">
+    <button class="nav-item active" data-view="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <span>Buscar</span>
     </button>
-
-    <button class="nav-item" data-view="request">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-        <line x1="12" y1="19" x2="12" y2="23"/>
-        <line x1="8" y1="23" x2="16" y2="23"/>
-      </svg>
-      <span>Pedir</span>
-    </button>
-
     <button class="nav-item" data-view="queue">
       <span class="nav-icon-wrap">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M9 18V5l12-2v13"/>
-          <circle cx="6" cy="18" r="3"/>
-          <circle cx="18" cy="16" r="3"/>
-        </svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
         <span id="navQueueBadge" class="nav-badge hidden">0</span>
       </span>
       <span>Cola</span>
     </button>
-
-    <button class="nav-item" data-view="dj">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <line x1="4" y1="21" x2="4" y2="14"/>
-        <line x1="4" y1="10" x2="4" y2="3"/>
-        <line x1="12" y1="21" x2="12" y2="12"/>
-        <line x1="12" y1="8" x2="12" y2="3"/>
-        <line x1="20" y1="21" x2="20" y2="16"/>
-        <line x1="20" y1="12" x2="20" y2="3"/>
-        <line x1="1" y1="14" x2="7" y2="14"/>
-        <line x1="9" y1="8" x2="15" y2="8"/>
-        <line x1="17" y1="16" x2="23" y2="16"/>
-      </svg>
-      <span>Cabina DJ</span>
-    </button>
   </nav>
 
-  <!-- Toast Notification -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

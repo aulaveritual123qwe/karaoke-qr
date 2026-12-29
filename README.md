@@ -4,18 +4,18 @@ Aplicación Web Progresiva (**PWA**) lista para usar y mejorar, diseñada para q
 
 ---
 
-## ✨ Qué incluye
+## ✨ Cómo funciona
 
-- **Escáner QR real con cámara** (`html5-qrcode`) + ingreso manual de mesa + botón de simulación rápida.
-- **Auto-detección por URL**: Si un cliente escanea un QR con la cámara nativa de su celular que apunta a `https://tu-dominio.com/?mesa=Mesa%2004`, la app lo conecta automáticamente a la **Mesa 04**.
-- **Formulario de pedido de canciones**: Nombre del cantante, canción, artista, género, tono (`+1`, `-1`, etc.), dedicatoria y **catálogo rápido buscable**.
-- **Cola en vivo**: Tarjeta de *En Escenario Ahora*, tiempo estimado de espera, aplausos (👏) y filtro *Mis pedidos*.
-- **Modo Cabina DJ** (PIN por defecto: `1234`):
-  - Pasar canciones al escenario, marcar como completadas o eliminar.
-  - **Generador de QR por mesa** listo para descargar en PNG o imprimir.
-  - Exportar la lista de canciones a **CSV**.
-- **Íconos personalizados** inspirados en tu logo (estrella roja + micrófono retro) en formatos `192x192`, `512x512`, `maskable`, `apple-touch-icon`, `favicon` y `logo-mark.svg`.
-- **Instalable como App (PWA)** con `manifest.json` y `sw.js` (Service Worker).
+1. **El invitado escanea el QR** de su mesa con la cámara del celular → se abre la app.
+2. Escribe su nombre y **busca cualquier canción** (se busca en YouTube, versiones karaoke).
+3. Pulsa **Pedir** → entra a la cola, en el orden en que se pidió.
+4. La **Pantalla del DJ / TV** (`/pantalla`) reproduce los videos uno tras otro, sola.
+   Cuando una canción termina, empieza la siguiente.
+
+En la pantalla del DJ puedes: **⏭ Siguiente**, **▶ reproducir ya**, **▲ subir** o **✕ quitar** una canción,
+y generar/imprimir los **QR de las mesas**. Si no hay canciones, muestra un QR grande para pedir.
+
+Si un video de YouTube no permite reproducirse fuera de YouTube, la pantalla lo salta automáticamente.
 
 ---
 
@@ -25,9 +25,9 @@ Necesitas **Node.js** instalado (https://nodejs.org). No hace falta instalar nad
 
 1. Haz doble clic en **`iniciar-karaoke.bat`** (o en una terminal: `node server.js`).
 2. Si Windows pregunta por el Firewall, marca **Redes privadas** y pulsa **Permitir**.
-3. En la PC se abre `http://localhost:8080` → entra a **Cabina DJ** (PIN `1234`).
+3. En la PC se abre la **Pantalla del DJ** (`http://localhost:8080/pantalla`, PIN `1234`). Conéctala a la TV.
 4. La ventana negra muestra la dirección para celulares, por ejemplo `http://192.168.1.6:8080/`.
-5. En la Cabina DJ, genera el QR de cada mesa e imprímelo o muéstralo en pantalla.
+5. En la Pantalla del DJ, abre **QR para las mesas**, genera el QR de cada mesa e imprímelo.
 6. Los invitados escanean el QR **con la cámara normal del celular** → se abre la app ya conectada a su mesa.
 
 Todo se sincroniza en vivo: los pedidos de los celulares aparecen al instante en la cabina,
@@ -55,7 +55,7 @@ Así funciona desde cualquier lugar, con WiFi o datos móviles, y con HTTPS
 3. En Render: **New → Blueprint** → elige tu repositorio. Render lee `render.yaml`.
 4. Cuando te pida **DJ_PIN**, escribe tu PIN secreto (¡no uses 1234!).
 5. Espera 1–2 minutos. Tendrás una dirección como `https://karaoke-qr.onrender.com`.
-6. Abre esa dirección → **Cabina DJ** → genera e imprime los QR (ya apuntan a la dirección en línea).
+6. Abre `https://TU-DIRECCION/pantalla` en la PC/TV → PIN → genera e imprime los QR.
 
 **Plan gratuito de Render, tener en cuenta:**
 - Si nadie lo usa por 15 minutos se "duerme"; la primera visita después tarda ~1 minuto en despertar.
