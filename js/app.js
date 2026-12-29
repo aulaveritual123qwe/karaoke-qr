@@ -2,15 +2,18 @@
    KARAOKE QR — App del celular
    1) Escanea el QR de la mesa  (abre ?mesa=Mesa 4)
    2) Busca la canción en YouTube
-   3) Pulsa "Pedir" → entra a la cola en orden de pedido
+   3) Pulsa "Pedir" y consulta tu turno
    ========================================================= */
 
-const KEYS = { TABLE: 'kq_table', SINGER: 'kq_singer', MY_IDS: 'kq_my_ids' };
+const KEYS = { SINGER: 'kq_singer' };
 
 const state = {
-  table: localStorage.getItem(KEYS.TABLE) || '',
+  table: '',
+  settings: null,
+  connected: false,
+  mineOnly: false,
   queue: [],
-  myIds: JSON.parse(localStorage.getItem(KEYS.MY_IDS) || '[]'),
+  myIds: [],
   view: 'search',
   results: []
 };
@@ -23,11 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Mesa desde el QR: ?mesa=Mesa%204
   const params = new URLSearchParams(location.search);
   const mesa = (params.get('mesa') || params.get('table') || '').trim();
-  if (mesa) {
-    setTable(mesa);
-    history.replaceState(null, '', location.pathname); // limpia la URL
-  }
-
+  if (mesa) setTable(mesa);
 
   // El nombre se recuerda en el celular: solo se escribe la primera vez
   $('singerName').value = localStorage.getItem(KEYS.SINGER) || '';
@@ -42,6 +41,10 @@ document.addEventListener('DOMContentLoaded', () => {
     switchView('search');
   });
   $('tableBadgeBtn').addEventListener('click', () => switchView('table'));
+
+  $('allFilter').addEventListener('click', () => filterQueue(false));
+  $('myFilter').addEventListener('click', () => filterQueue(true));
+  $('openMine').addEventListener('click', () => { filterQueue(true); switchView('queue'); });
 
   $('searchForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -60,7 +63,9 @@ document.addEventListener('DOMContentLoaded', () => {
 // ---------------- Mesa ----------------
 function setTable(name) {
   state.table = name.slice(0, 24);
-  localStorage.setItem(KEYS.TABLE, state.table);
+  const url = new URL(location.href);
+  url.searchParams.set('mesa', state.table);
+  history.replaceState(null, '', url);
   updateTableUI();
 }
 
@@ -84,23 +89,71 @@ function switchView(view) {
 // ---------------- Cola en vivo ----------------
 function connectLive() {
   const events = new EventSource('./api/events');
+  events.addEventListener('room', (ev) => {
+    const { settings, myIds } = JSON.parse(ev.data);
+    state.settings = settings;
+    state.myIds = myIds;
+  });
   events.onmessage = (ev) => {
-    try {
-      state.queue = JSON.parse(ev.data);
-      renderQueue();
-    } catch {}
+    state.queue = JSON.parse(ev.data);
+    state.connected = true;
+    $('connectionError').classList.add('hidden');
+    renderQueue();
   };
+  events.onerror = () => {
+    state.connected = false;
+    $('connectionError').classList.remove('hidden');
+    updateAvailability();
+  };
+}
+
+function filterQueue(mine) {
+  state.mineOnly = mine;
+  $('allFilter').classList.toggle('active', !mine);
+  $('myFilter').classList.toggle('active', mine);
+  $('allFilter').setAttribute('aria-pressed', String(!mine));
+  $('myFilter').setAttribute('aria-pressed', String(mine));
+  renderQueue();
+}
+
+const isMine = (s) => state.myIds.includes(s.id);
+const ownPending = () => state.queue.filter(s => s.status === 'waiting' && isMine(s));
+
+function updateAvailability() {
+  const rules = state.settings;
+  const mine = ownPending();
+  const available = $('availability');
+  const closed = !state.connected || !rules?.accepting;
+  const full = rules && mine.length >= rules.maxPending;
+  if (rules) {
+    const turn = rules.rotation ? rules.perTurn + (rules.perTurn === 1 ? ' canción por turno' : ' canciones por turno') : 'Por orden de pedido';
+    $('ruleHint').textContent = turn + (rules.maxMinutes ? ' · Hasta ' + rules.maxMinutes + ' min por canción' : ' · Canciones completas');
+  }
+  available.textContent = !state.connected ? 'Conectando…' : closed ? 'Pedidos en pausa'
+    : full ? 'Cupo lleno hasta tu próximo turno' : mine.length + ' de ' + rules.maxPending + ' en espera';
+  available.classList.toggle('limited', closed || !!full);
+  document.querySelectorAll('[data-pick]').forEach(btn => {
+    const video = state.results[btn.dataset.pick];
+    const ordered = mine.some(s => s.videoId === video.videoId);
+    btn.disabled = closed || full || ordered || !!btn.dataset.sending;
+    btn.textContent = ordered ? 'Pedida' : btn.dataset.sending ? 'Enviando…' : closed ? 'En pausa' : full ? 'Sin cupo' : 'Pedir';
+    btn.classList.toggle('ordered', ordered);
+  });
 }
 
 function renderQueue() {
   const playing = state.queue.find((s) => s.status === 'playing');
   const waiting = state.queue.filter((s) => s.status === 'waiting');
 
-  $('nowPlayingTable').textContent = playing && playing.table ? playing.table : 'En vivo';
+  updateAvailability();
+  $('liveLabel').textContent = playing ? (isMine(playing) ? 'ES TU TURNO' : 'CANTANDO AHORA') : 'EN VIVO';
+  $('nowPlayingTable').textContent = playing && playing.table ? playing.table : 'Karaoke';
   $('nowPlayingTitle').textContent = playing ? playing.title : 'Escenario libre';
-  $('nowPlayingSinger').textContent = playing ? `🎤 ${who(playing) || '¡A cantar!'}` : '¡Pide una canción y sube a cantar!';
+  $('nowPlayingSinger').textContent = playing ? who(playing) : waiting.length ? 'Sigue ' + who(waiting[0]) : 'Busca una canción para empezar.';
 
-  $('queueStats').textContent = `${waiting.length} ${waiting.length === 1 ? 'canción' : 'canciones'} en espera`;
+  const visible = state.mineOnly ? ownPending() : waiting;
+  $('queueTitle').textContent = state.mineOnly ? 'Mis pedidos' : 'Siguen';
+  $('queueStats').textContent = visible.length + ' en espera';
 
   // Badge: tu próximo turno
   const myPos = waiting.findIndex((s) => state.myIds.includes(s.id));
@@ -116,12 +169,13 @@ function renderQueue() {
   }
 
   const list = $('queueList');
-  if (!waiting.length) {
-    list.innerHTML = '<div class="empty-state"><p>No hay canciones en espera. ¡Anímate a pedir una!</p></div>';
+  if (!visible.length) {
+    list.innerHTML = '<div class="empty-state"><p>' + (state.mineOnly ? 'No tienes pedidos en espera.' : 'No hay canciones en espera.') + '</p></div>';
     return;
   }
-  list.innerHTML = waiting
-    .map((s, i) => {
+  list.innerHTML = visible
+    .map((s) => {
+      const i = waiting.indexOf(s);
       const mine = state.myIds.includes(s.id);
       return `
         <article class="queue-card ${mine ? 'mine' : ''}">
@@ -129,7 +183,7 @@ function renderQueue() {
           <img class="thumb-sm" src="https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/default.jpg" alt="" loading="lazy" />
           <div class="queue-info">
             <h4>${escapeHtml(s.title)}</h4>
-            <div class="queue-artist"><strong>🎤 ${escapeHtml(who(s) || 'Invitado')}</strong></div>
+            <div class="queue-artist"><strong>${escapeHtml(who(s) || 'Invitado')}</strong></div>
             ${mine ? '<span class="meta-tag accent">Tu pedido</span>' : ''}
           </div>
         </article>`;
@@ -180,6 +234,7 @@ function renderResults() {
   box.querySelectorAll('[data-pick]').forEach((btn) =>
     btn.addEventListener('click', () => requestSong(state.results[btn.dataset.pick], btn))
   );
+  updateAvailability();
 }
 
 // ---------------- Pedir ----------------
@@ -190,9 +245,10 @@ async function requestSong(video, btn) {
     $('singerName').focus();
     $('singerName').classList.add('shake');
     setTimeout(() => $('singerName').classList.remove('shake'), 500);
-    return showToast('Primero escribe tu nombre 🙂');
+    return showToast('Primero escribe tu nombre');
   }
-  btn.disabled = true;
+  btn.dataset.sending = 'true';
+  updateAvailability();
   try {
     const res = await fetch('./api/songs', {
       method: 'POST',
@@ -202,20 +258,20 @@ async function requestSong(video, btn) {
     const song = await res.json();
     if (!res.ok) throw new Error(song.error);
 
-    state.myIds.push(song.id);
-    state.myIds = state.myIds.slice(-30);
-    localStorage.setItem(KEYS.MY_IDS, JSON.stringify(state.myIds));
-    btn.textContent = '✓ Pedida';
+    if (!state.myIds.includes(song.id)) state.myIds.push(song.id);
+    renderQueue();
     if (navigator.vibrate) navigator.vibrate(60);
-    showToast('¡Canción pedida! 🎶 Mira tu turno en "Cola"');
+    showToast('Pedido enviado. Mira tu turno en la cola.');
   } catch (err) {
-    btn.disabled = false;
     showToast(err.message || 'No se pudo pedir. Intenta de nuevo.');
+  } finally {
+    delete btn.dataset.sending;
+    updateAvailability();
   }
 }
 
 // ---------------- Utilidades ----------------
-// "Nombre · Mesa" si existen (ahora son opcionales)
+// La mesa es opcional.
 const who = (s) => [s.singer, s.table].filter(Boolean).join(' · ');
 
 let toastTimer;

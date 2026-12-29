@@ -1,81 +1,58 @@
-# 🎤 Karaoke Star QR — PWA
+# Karaoke QR
 
-Aplicación Web Progresiva (**PWA**) lista para usar y mejorar, diseñada para que los clientes de un karaoke escaneen el **código QR de su mesa** y envíen sus solicitudes de canciones en vivo a la cabina del DJ.
+Los clientes escanean el QR, escriben su nombre y piden canciones. La cabina reproduce la cola, alterna los turnos y aplica los límites del local.
 
----
+## Iniciar en Windows
 
-## ✨ Cómo funciona
+1. Instala Node.js 18 o superior. No hace falta instalar paquetes.
+2. Abre **iniciar-karaoke.bat**. También puedes ejecutar `npm start` y entrar en [la cabina local](http://localhost:8080/pantalla).
+3. En el primer inicio, crea el usuario del encargado desde la PC que ejecuta el servidor, en `localhost`. Elige una contraseña de al menos ocho caracteres. Si ya usabas `DJ_PIN`, entra con el usuario `admin` y tu PIN.
+4. Mantén abiertas la consola y la pantalla del DJ. Conecta esa PC a la TV y al equipo de sonido. Si el navegador pide un toque para iniciar el audio, pulsa el aviso en la cabina.
+5. En **QR para la carta**, deja la mesa vacía y pulsa **Generar** para usar el mismo código en todo el bar. Puedes descargarlo o imprimirlo. Si quieres identificar cada mesa, escribe su nombre antes de generar el código.
+6. Usa la cámara normal del teléfono en la misma red Wi-Fi. Prueba el enlace desde otro dispositivo antes de imprimir. Si la PC tiene varias redes, comprueba que la dirección que muestra la consola sea la de la red del bar.
 
-1. **El invitado escanea el QR de la carta** con la cámara del celular → entra directo a pedir canciones.
-   El QR listo para imprimir está en **`qr-carta.png`**.
-2. Escribe su nombre (solo la primera vez, el celular lo recuerda) y **busca cualquier canción** (se busca en YouTube, versiones karaoke).
-3. Pulsa **Pedir** → entra a la cola, en el orden en que se pidió.
-4. La **Pantalla del DJ / TV** (`/pantalla`) reproduce los videos uno tras otro, sola.
-   Cuando una canción termina, empieza la siguiente.
+**El archivo qr-carta.png que ya existe en el proyecto abre la versión pública de Render.** Para probar cambios locales usa el código generado en la cabina local. Si cambia la IP de la PC, genera otro QR o reserva una dirección estable en el router.
 
-En la pantalla del DJ puedes: **⏭ Siguiente**, **▶ reproducir ya**, **▲ subir** o **✕ quitar** una canción,
-y generar/imprimir los **QR de las mesas**. Si no hay canciones, muestra un QR grande para pedir.
+## Ajustes del local
 
-Si un video de YouTube no permite reproducirse fuera de YouTube, la pantalla lo salta automáticamente.
+Abre **Ajustes** en la cabina, cambia los valores y pulsa **Guardar cambios**. Los teléfonos conectados reciben los cambios al instante.
 
----
+| Ajuste | Valor inicial | Funcionamiento |
+| --- | --- | --- |
+| Recibir pedidos | Activado | Al pausar, las canciones ya pedidas siguen su curso. |
+| Pendientes por cliente | 2 | Admite de 1 a 20. Al empezar una canción se libera un lugar. Reducir el límite conserva los pedidos existentes. |
+| Alternar por rondas | Activado | Alterna a quienes tienen canciones pendientes. Desactivado, sigue la hora de pedido. |
+| Canciones por turno | 1 | De 1 a 10 canciones consecutivas antes de pasar a otra persona que esté esperando. |
+| Duración máxima | 5 min | De 0 a 60. Al llegar al límite de reproducción se avanza. Con 0 se permite la canción completa. También afecta a la canción en curso. |
+| Pausa entre canciones | 10 s | De 0 a 120. Cuando termina una canción con otra en espera, la cabina anuncia el siguiente turno. **Siguiente** omite la espera. |
 
-## 🏠 Cómo probarlo en tu casa (PC + celulares en el mismo WiFi)
+El primer pedido establece el lugar en la ronda. Si Ana pide dos canciones y Beto pide una antes de que empiece la segunda de Ana, los turnos son Ana, Beto, Ana. La cabina puede subir, quitar o reproducir un pedido específico.
 
-Necesitas **Node.js** instalado (https://nodejs.org). No hace falta instalar nada más.
+El cupo se asocia a una cookie de ese navegador durante 30 días. Dos personas en el mismo Wi-Fi pueden pedir independientemente aunque usen el mismo nombre. Dos personas que compartan navegador comparten el cupo. Cambiar de navegador o borrar las cookies crea una identidad nueva. No se registra la hora física de llegada al bar.
 
-1. Haz doble clic en **`iniciar-karaoke.bat`** (o en una terminal: `node server.js`).
-2. Si Windows pregunta por el Firewall, marca **Redes privadas** y pulsa **Permitir**.
-3. En la PC se abre la **Pantalla del DJ** (`http://localhost:8080/pantalla`, entra directo). Conéctala a la TV.
-4. La ventana negra muestra la dirección para celulares, por ejemplo `http://192.168.1.6:8080/`.
-5. En la Pantalla del DJ, abre **QR para las mesas**, genera el QR de cada mesa e imprímelo.
-6. Los invitados escanean el QR **con la cámara normal del celular** → se abre la app ya conectada a su mesa.
+## En el celular
 
-Todo se sincroniza en vivo: los pedidos de los celulares aparecen al instante en la cabina,
-y cuando el DJ pasa una canción al escenario, todos los celulares lo ven.
-La cola se guarda en `data/queue.json` (sobrevive si reinicias el servidor).
+Escribe tu nombre, busca por canción o artista y pulsa **Pedir**. Abre **Mis pedidos** para ver tus pendientes con la posición real de cada uno. **Todos** muestra la cola completa. El aviso **Es tu turno** aparece cuando te toca cantar. Puedes guardar la página en favoritos o añadirla a la pantalla de inicio si tu navegador lo permite.
 
-- **Poner un PIN a la pantalla (opcional):** `set DJ_PIN=5678 && node server.js`
-- **Cambiar el puerto:** `set PORT=3000 && node server.js`
+La búsqueda y el reproductor requieren internet. La cola necesita conexión al servidor de Node. Algunos videos no permiten reproducción integrada. La pantalla avisa y pasa al siguiente.
 
-> Nota: el botón "Activar Cámara QR" *dentro* de la app solo funciona en la PC (localhost) o con HTTPS.
-> En los celulares por WiFi usa la cámara normal del teléfono para escanear el QR: funciona igual.
+## Servidor y publicación
 
-Si abres `index.html` sin el servidor (Live Server, `python -m http.server`), la app sigue funcionando
-pero en **modo local**: cada dispositivo tiene su propia cola y no se sincronizan entre sí.
+| Variable de entorno | Uso |
+| --- | --- |
+| `DJ_USER` | Usuario del encargado cuando se proporciona una contraseña por entorno. Por defecto es `admin`. |
+| `DJ_PASSWORD` | Contraseña del encargado. Tiene prioridad sobre el PIN y la cuenta del archivo local. |
+| `DJ_PIN` | Contraseña compatible con la versión anterior. |
+| `PORT` | Puerto del servidor, inicialmente 8080. |
+| `KARAOKE_DATA_DIR` | Carpeta de datos. Por defecto se usa `data` dentro del proyecto. |
+| `YOUTUBE_API_KEY` | Clave opcional para la búsqueda oficial. Sin ella, la búsqueda lee la página de resultados de YouTube y puede depender de cambios del sitio. |
 
----
+En Render, configura **DJ_USER** y **DJ_PASSWORD** en el entorno del servicio antes de desplegar. Si ya tienes un PIN funciona también como contraseña. Sin credenciales configuradas, la cabina pública permanece bloqueada. No incluyas credenciales en el repositorio.
 
-## 🌐 Publicarlo en internet (servidor en línea, gratis con Render)
+Se guarda la cola en `queue.json`, los ajustes en `settings.json` y, si creaste una cuenta local, su verificador de contraseña en `admin.json`. Conserva esta carpeta en un volumen persistente si la instalación usa un sistema de archivos temporal. Usa una sola instancia de Node para la cola compartida. Las sesiones del encargado duran 16 horas o hasta cerrar sesión o reiniciar el proceso. Tras reiniciar, vuelve a entrar en la cabina. Una canción en curso se carga de nuevo desde el principio.
 
-Así funciona desde cualquier lugar, con WiFi o datos móviles, y con HTTPS
-(el botón de cámara de la app también funciona en celulares).
+## Pruebas
 
-1. Sube esta carpeta a un repositorio de **GitHub** (puede ser privado).
-2. Crea una cuenta en **https://render.com** (entrar con GitHub es lo más fácil).
-3. En Render: **New → Blueprint** → elige tu repositorio. Render lee `render.yaml`.
-4. **DJ_PIN** puedes dejarlo vacío (la pantalla entra directo) o poner un PIN si quieres protegerla.
-5. Espera 1–2 minutos. Tendrás una dirección como `https://karaoke-qr.onrender.com`.
-6. Abre `https://TU-DIRECCION/pantalla` en la PC/TV → genera e imprime los QR.
+Ejecuta `npm test` para verificar las rondas, el cupo por navegador, las pausas, los controles de la cabina, el inicio de sesión y la persistencia. Las pruebas usan carpetas temporales y no reproducen videos.
 
-**Plan gratuito de Render, tener en cuenta:**
-- Si nadie lo usa por 15 minutos se "duerme"; la primera visita después tarda ~1 minuto en despertar.
-  Ábrelo tú unos minutos antes de empezar la noche de karaoke.
-- Al dormirse o reiniciarse **se borra la cola** (las canciones pendientes). Los QR siguen sirviendo.
-- Para que nunca se duerma ni pierda datos, usa un plan pagado o agrega una base de datos.
-
-Protecciones incluidas: PIN opcional para la pantalla (se bloquea tras 8 intentos fallidos),
-máx. 6 pedidos por minuto por persona y máx. 300 canciones en cola.
-
----
-
-## 🔧 Ideas para mejorarla (Próximos pasos)
-
-1. **Usarlo por internet (no solo en tu WiFi)**:
-   - El servidor `server.js` sincroniza en tu red local. Para un local real con datos móviles, súbelo a un hosting con Node (Render, Railway, Fly.io) o usa Firebase/Supabase.
-2. **Proteger la pantalla del DJ**:
-   - Define la variable `DJ_PIN` (en Render: Environment). Sin ella, la pantalla entra directo.
-3. **Personalizar tu catálogo de canciones**:
-   - Edita el arreglo `POPULAR_CATALOG` en `js/app.js` o cárgalo desde un archivo JSON externo.
-4. **Cambiar colores o tipografía**:
-   - Modifica las variables CSS (`--primary`, `--bg`, `--accent`) al inicio de `css/styles.css`.
+Antes de atender al público, prueba dos teléfonos, la TV, los altavoces y la conexión a internet del local. Comprueba el límite de tiempo con una pista que tengas autorización para reproducir.

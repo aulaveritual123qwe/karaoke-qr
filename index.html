@@ -22,7 +22,7 @@
 </head>
 <body>
   <div class="bg-glow bg-glow-1" aria-hidden="true"></div>
-  <div class="bg-glow bg-glow-2" aria-hidden="true"></div>
+
 
   <header class="app-header">
     <div class="brand">
@@ -39,6 +39,7 @@
   </header>
 
   <main class="app-main">
+    <div class="alert-banner hidden" role="status" id="connectionError">Se perdió la conexión. Intentando reconectar…</div>
 
     <!-- ========== 1. MESA (solo si no llegó por QR) ========== -->
     <section id="view-table" class="view" aria-label="Elegir mesa">
@@ -56,22 +57,28 @@
 
     <!-- ========== 2. BUSCAR Y PEDIR ========== -->
     <section id="view-search" class="view" aria-label="Buscar canción">
-      <div class="card">
-
+      <div class="search-intro">
+        <h2>¿Qué vas a cantar?</h2>
+        <p class="muted" id="ruleHint">Conectando con el local…</p>
+      </div>
+      <div class="card search-card">
         <label for="singerName" class="field-label">Tu nombre</label>
         <input type="text" id="singerName" class="text-input" placeholder="¿Quién va a cantar?" maxlength="30" autocomplete="name" />
 
         <form id="searchForm" class="search-row">
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input type="search" id="searchInput" placeholder="Busca canción o artista" maxlength="80" enterkeyhint="search" />
+            <input type="search" id="searchInput" aria-label="Canción o artista" placeholder="Busca canción o artista" maxlength="80" enterkeyhint="search" />
           </div>
           <button type="submit" class="btn btn-primary">Buscar</button>
         </form>
-        <p class="tiny-hint">Escribe tu nombre, busca y toca <b>Pedir</b>. ¡Así de fácil!</p>
+        <div class="request-line">
+          <span id="availability" role="status">Conectando…</span>
+          <button id="openMine" type="button">Mis pedidos</button>
+        </div>
       </div>
 
-      <div id="results" class="results-list"></div>
+      <div id="results" aria-live="polite" class="results-list"></div>
     </section>
 
     <!-- ========== 3. COLA ========== -->
@@ -80,7 +87,7 @@
         <div class="now-playing-top">
           <span class="live-pill">
             <span class="eq-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-            CANTANDO AHORA
+            <span id="liveLabel">CANTANDO AHORA</span>
           </span>
           <span id="nowPlayingTable" class="chip-table">—</span>
         </div>
@@ -92,8 +99,12 @@
 
       <div class="queue-header">
         <div>
-          <h3>Siguen</h3>
+          <h3 id="queueTitle">Siguen</h3>
           <p id="queueStats" class="muted">0 canciones en espera</p>
+        </div>
+        <div class="segmented" role="group" aria-label="Ver pedidos">
+          <button type="button" id="allFilter" class="seg-btn active" aria-pressed="true">Todos</button>
+          <button type="button" id="myFilter" class="seg-btn" aria-pressed="false">Mis pedidos</button>
         </div>
       </div>
       <div id="queueList" class="queue-list"></div>

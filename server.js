@@ -1,29 +1,25 @@
-/* =========================================================
-   KARAOKE QR — Servidor (sin dependencias)
-   =========================================================
-   - Sirve la app del celular (/) y la pantalla del DJ/TV (/pantalla)
-   - Busca canciones en YouTube (sin clave; opcional YOUTUBE_API_KEY)
-   - Sincroniza la cola en vivo entre todos los dispositivos
+// Servidor de Karaoke QR. Ejecutar con npm start.
+'use strict';
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const crypto = require('node:crypto');
+const scrypt = require('node:util').promisify(crypto.scrypt);
+const { defaults, validateSettings, current, waiting, resumeAt, arrange, advance } = require('./turnos');
 
-   Uso:    node server.js
-   PIN:    sin PIN por defecto. Para exigir uno: set DJ_PIN=5678 && node server.js
-   Puerto: set PORT=3000 && node server.js    (por defecto 8080)
-   ========================================================= */
-
-const http = require('http');
-const fs = require('fs');
-const path = require('path');
-const os = require('os');
-
-const PORT = Number(process.env.PORT) || 8080;
-const DJ_PIN = String(process.env.DJ_PIN || '').trim(); // vacío = sin PIN
+const PORT = Number(process.env.PORT ?? 8080);
+const PASSWORD = process.env.DJ_PASSWORD || (process.env.DJ_PIN || '').trim();
+const USER = (process.env.DJ_USER || '').trim() || 'admin';
 const YT_KEY = process.env.YOUTUBE_API_KEY || '';
 const IS_CLOUD = Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.FLY_APP_NAME || process.env.NODE_ENV === 'production');
 const MAX_QUEUE = 300;
 const MAX_SSE_CLIENTS = 500;
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+const DATA_DIR = process.env.KARAOKE_DATA_DIR || path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'queue.json');
+const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
+const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -35,41 +31,52 @@ const MIME = {
   '.ico': 'image/x-icon'
 };
 
-// ---------------- Cola persistente ----------------
-// Canción: { id, table, singer, videoId, title, channel, duration, status, createdAt }
-// status: waiting | playing | done
-let queue = [];
-try {
-  queue = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-  if (!Array.isArray(queue) || queue.some((s) => !s.videoId)) queue = [];
-} catch {
-  queue = [];
+// Escribir primero en un archivo temporal evita dejar JSON a medias.
+function readJson(file, fallback) {
+  if (!fs.existsSync(file)) return fallback;
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
-let saveTimer;
-function persist() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.writeFile(DATA_FILE, JSON.stringify(queue, null, 2), (err) => {
-      if (err) console.error('No se pudo guardar la cola:', err.message);
-    });
-  }, 200);
+function saveJson(file, data) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 2), { mode: 0o600 });
+  fs.renameSync(file + '.tmp', file);
 }
 
-// ---------------- Tiempo real (Server-Sent Events) ----------------
-const clients = new Set();
-function broadcast() {
-  const payload = `data: ${JSON.stringify(queue)}\n\n`;
-  for (const res of clients) res.write(payload);
+let admin = PASSWORD ? null : readJson(ADMIN_FILE, null);
+let settings = validateSettings(readJson(SETTINGS_FILE, defaults));
+let queue = arrange(readJson(DATA_FILE, []), settings);
+
+function publicSong({ owner, streak, resumeAt, position, ...song }) {
+  return song;
 }
+
+// La lista pública no incluye los identificadores de los navegadores.
+// Cada conexión recibe únicamente los IDs de sus propios pedidos.
+const clients = new Map();
+function broadcast(audience = clients) {
+  const ids = new Map();
+  for (const s of queue) {
+    if (!s.owner) continue;
+    if (!ids.has(s.owner)) ids.set(s.owner, []);
+    ids.get(s.owner).push(s.id);
+  }
+  const state = { settings, resumeAt: resumeAt(queue), now: Date.now() };
+  const payload = 'data: ' + JSON.stringify(queue.map(publicSong)) + '\n\n';
+  for (const [res, guest] of audience) {
+    const info = { ...state, myIds: ids.get(guest) || [] };
+    res.write('event: room\ndata: ' + JSON.stringify(info) + '\n\n' + payload);
+  }
+}
+
 function changed() {
-  persist();
+  saveJson(DATA_FILE, queue);
   broadcast();
 }
+
 setInterval(() => {
-  for (const res of clients) res.write(': ping\n\n');
-}, 25000);
+  for (const res of clients.keys()) res.write(': ping\n\n');
+}, 25000).unref();
 
 // ---------------- Búsqueda en YouTube ----------------
 const searchCache = new Map(); // q -> { at, results }
@@ -161,14 +168,19 @@ function sendJson(res, status, obj) {
 }
 
 function readBody(req) {
-  return new Promise((resolve) => {
+  req.setEncoding('utf8');
+  return new Promise((resolve, reject) => {
+    req.on('error', reject);
     let data = '';
     req.on('data', (chunk) => {
       data += chunk;
       if (data.length > 20000) req.destroy();
     });
     req.on('end', () => {
-      try { resolve(JSON.parse(data || '{}')); } catch { resolve({}); }
+      try {
+        const body = JSON.parse(data);
+        resolve(body && typeof body === 'object' ? body : {});
+      } catch { resolve({}); }
     });
   });
 }
@@ -176,8 +188,8 @@ function readBody(req) {
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 
 function clientIp(req) {
-  const fwd = req.headers['x-forwarded-for'];
-  return (fwd ? String(fwd).split(',')[0] : req.socket.remoteAddress || '').trim();
+  const fwd = IS_CLOUD && req.headers['x-forwarded-for'];
+  return (fwd ? String(fwd).split(',').at(-1) : req.socket.remoteAddress || '').trim();
 }
 
 const buckets = new Map();
@@ -195,67 +207,110 @@ function rateLimited(kind, ip, limit, windowMs) {
 setInterval(() => {
   const now = Date.now();
   for (const [k, b] of buckets) if (now > b.reset) buckets.delete(k);
-}, 60000);
+}, 60000).unref();
 
-// PIN: tras 8 intentos fallidos en 15 min, esa IP queda bloqueada un rato
-const pinFails = new Map();
-function isDj(req) {
-  if (!DJ_PIN) return true; // sin PIN configurado: la pantalla entra directo
-  const ip = clientIp(req);
-  const f = pinFails.get(ip);
-  if (f && f.count >= 8 && Date.now() < f.until) return false;
-  if (req.headers['x-dj-pin'] === DJ_PIN) {
-    pinFails.delete(ip);
-    return true;
-  }
-  const entry = f && Date.now() < f.until ? f : { count: 0, until: 0 };
-  entry.count++;
-  entry.until = Date.now() + 15 * 60 * 1000;
-  pinFails.set(ip, entry);
-  return false;
+// ---------------- Sesiones ----------------
+const sessions = new Map();
+const randomId = () => crypto.randomBytes(32).toString('hex');
+const tokenOf = (req, name) => (req.headers.cookie || '').split(/;\s*/)
+  .find(pair => pair.startsWith(name + '='))?.slice(name.length + 1);
+
+function setCookie(req, res, name, value, seconds) {
+  const secure = req.socket.encrypted || (IS_CLOUD && req.headers['x-forwarded-proto'] === 'https');
+  const cookie = name + '=' + value + '; HttpOnly; SameSite=Lax; Path=/; Max-Age=' + seconds + (secure ? '; Secure' : '');
+  res.setHeader('Set-Cookie', cookie);
 }
 
-// Pasa a la siguiente canción en espera (orden de pedido)
-function playNext() {
-  queue.forEach((s) => { if (s.status === 'playing') s.status = 'done'; });
-  const next = queue.find((s) => s.status === 'waiting');
-  if (next) next.status = 'playing';
-  // Guardar solo las últimas 50 cantadas
-  const done = queue.filter((s) => s.status === 'done');
-  if (done.length > 50) {
-    const drop = new Set(done.slice(0, done.length - 50).map((s) => s.id));
-    queue = queue.filter((s) => !drop.has(s.id));
+function guestId(req, res) {
+  let id = tokenOf(req, 'kq_guest');
+  if (!/^[0-9a-f]{64}$/.test(id || '')) {
+    id = randomId();
+    setCookie(req, res, 'kq_guest', id, 30 * 86400);
   }
-  return next || null;
+  return crypto.createHash('sha256').update(id).digest('hex');
+}
+
+function canSetup(req) {
+  return !IS_CLOUD && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+    && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host);
+}
+
+function session(req) {
+  const entry = sessions.get(tokenOf(req, 'kq_dj'));
+  return entry && entry.expires > Date.now() ? entry : null;
+}
+setInterval(() => {
+  for (const [key, entry] of sessions) if (entry.expires <= Date.now()) sessions.delete(key);
+}, 60000).unref();
+
+async function login(req, res, action, b) {
+  const username = clip(b.username, 48);
+  const password = typeof b.password === 'string' ? b.password : '';
+  if (!username || !password || password.length > 128) return sendJson(res, 400, { error: 'Revisa el usuario y la contraseña.' });
+  const ip = clientIp(req);
+  if (rateLimited('login', ip, 10, 15 * 60000)) return sendJson(res, 429, { error: 'Demasiados intentos. Espera 15 minutos.' });
+  if (action === 'setup') {
+    if (PASSWORD || admin || !canSetup(req)) return sendJson(res, 403, { error: 'La creación de cuenta está desactivada.' });
+    if (password.trim().length < 8) return sendJson(res, 400, { error: 'Usa al menos 8 caracteres.' });
+    const salt = randomId();
+    const hash = (await scrypt(password, salt, 64)).toString('hex');
+    if (admin) return sendJson(res, 409, { error: 'Ya existe una cuenta.' });
+    const account = { username, salt, hash };
+    saveJson(ADMIN_FILE, account);
+    admin = account;
+  } else {
+    const valid = PASSWORD ? username === USER && password === PASSWORD
+      : admin && username === admin.username && crypto.timingSafeEqual(
+        Buffer.from(admin.hash, 'hex'), await scrypt(password, admin.salt, 64));
+    if (!valid) return sendJson(res, 401, { error: 'El usuario o la contraseña no coinciden.' });
+  }
+  buckets.delete('login|' + ip);
+  const id = randomId();
+  const ttl = 16 * 3600;
+  sessions.delete(tokenOf(req, 'kq_dj'));
+  sessions.set(id, { username, expires: Date.now() + ttl * 1000 });
+  setCookie(req, res, 'kq_dj', id, ttl);
+  return sendJson(res, 200, { username });
 }
 
 // ---------------- API ----------------
 async function handleApi(req, res, url) {
-  const parts = url.pathname.split('/').filter(Boolean); // ['api', ...]
+  const route = url.pathname.slice(5);
   const method = req.method;
-
-  if (method === 'GET' && parts[1] === 'health') return sendJson(res, 200, { ok: true });
-  if (method === 'GET' && parts[1] === 'queue') return sendJson(res, 200, queue);
-
-  if (method === 'GET' && parts[1] === 'info') {
-    const ips = IS_CLOUD ? [] : getLanIps();
-    return sendJson(res, 200, { lanUrl: ips.length ? `http://${ips[0]}:${PORT}/` : null });
+  if (method === 'POST') {
+    const origin = req.headers.origin;
+    if (origin && !['https://' + req.headers.host, 'http://' + req.headers.host].includes(origin)) {
+      return sendJson(res, 403, { error: 'Origen no permitido.' });
+    }
+    if (req.headers['content-type']?.split(';')[0] !== 'application/json') {
+      return sendJson(res, 415, { error: 'Se requiere JSON.' });
+    }
   }
-
-  if (method === 'GET' && parts[1] === 'events') {
+  if (method === 'GET' && route === 'health') return sendJson(res, 200, { ok: true });
+  if (method === 'GET' && route === 'queue') return sendJson(res, 200, queue.map(publicSong));
+  if (method === 'GET' && route === 'info') {
+    const ips = IS_CLOUD ? [] : getLanIps();
+    return sendJson(res, 200, {
+      lanUrl: ips.length ? 'http://' + ips[0] + ':' + server.address().port + '/' : null,
+      username: session(req)?.username, settings,
+      access: PASSWORD || admin ? 'login' : canSetup(req) ? 'setup' : 'unconfigured'
+    });
+  }
+  if (method === 'GET' && route === 'events') {
     if (clients.size >= MAX_SSE_CLIENTS) return sendJson(res, 503, { error: 'Demasiadas conexiones' });
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-    res.write(`data: ${JSON.stringify(queue)}\n\n`);
-    clients.add(res);
-    req.on('close', () => clients.delete(res));
+    const guest = guestId(req, res);
+    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+    clients.set(res, guest);
+    broadcast([[res, guest]]);
+    res.on('close', () => clients.delete(res));
     return;
   }
 
   // Buscar en YouTube
-  if (method === 'GET' && parts[1] === 'search') {
+  if (method === 'GET' && route === 'search') {
     const q = clip(url.searchParams.get('q'), 80);
     if (q.length < 2) return sendJson(res, 400, { error: 'Escribe al menos 2 letras' });
-    if (rateLimited('search', clientIp(req), 30, 60 * 1000)) {
+    if (rateLimited('search', guestId(req, res), 30, 60 * 1000)) {
       return sendJson(res, 429, { error: 'Muchas búsquedas seguidas, espera un momento' });
     }
     try {
@@ -267,105 +322,99 @@ async function handleApi(req, res, url) {
   }
 
   // Pedir canción
-  if (method === 'POST' && parts[1] === 'songs' && parts.length === 2) {
-    if (rateLimited('song', clientIp(req), 5, 60 * 1000)) {
-      return sendJson(res, 429, { error: 'Demasiados pedidos seguidos. Espera un minuto 🙂' });
-    }
-    if (queue.filter((s) => s.status === 'waiting').length >= MAX_QUEUE) {
-      return sendJson(res, 503, { error: 'La cola está llena. Intenta más tarde.' });
-    }
+  if (method === 'POST' && route === 'songs') {
+    const guest = guestId(req, res);
     const b = await readBody(req);
-    const videoId = clip(b.videoId, 11);
+    if (!settings.accepting) return sendJson(res, 409, { error: 'El local pausó los pedidos.' });
+    const pending = waiting(queue);
+    if (pending.length >= MAX_QUEUE) return sendJson(res, 503, { error: 'La cola está llena. Intenta más tarde.' });
+    if (pending.filter(s => s.owner === guest).length >= settings.maxPending) {
+      return sendJson(res, 409, { error: 'Alcanzaste tu límite. Podrás pedir cuando empiece tu siguiente canción.' });
+    }
+    if (rateLimited('song', guest, 25, 60000)) return sendJson(res, 429, { error: 'Espera un minuto antes de volver a pedir.' });
     const song = {
-      id: 'song-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-      table: clip(b.table, 24),
-      singer: clip(b.singer, 30),
-      videoId,
-      title: clip(b.title, 120),
-      channel: clip(b.channel, 60),
-      duration: clip(b.duration, 10),
-      status: 'waiting',
-      createdAt: Date.now()
+      id: crypto.randomUUID(), owner: guest,
+      table: clip(b.table, 24), singer: clip(b.singer, 30),
+      title: clip(b.title, 120), channel: clip(b.channel, 60),
+      videoId: clip(b.videoId, 12), duration: clip(b.duration, 10),
+      status: 'waiting', createdAt: Date.now()
     };
-    if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return sendJson(res, 400, { error: 'Video no válido' });
-    if (!song.singer) return sendJson(res, 400, { error: 'Escribe tu nombre' });
-    if (!song.title) return sendJson(res, 400, { error: 'Falta la canción' });
-    queue.push(song);
+    if (!/^[A-Za-z0-9_-]{11}$/.test(song.videoId)) return sendJson(res, 400, { error: 'Video no válido.' });
+    if (!song.singer || !song.title) return sendJson(res, 400, { error: 'Falta el nombre o la canción.' });
+    if (pending.some(s => s.owner === guest && s.videoId === song.videoId)) {
+      return sendJson(res, 409, { error: 'Ya tienes esta canción en espera.' });
+    }
+    queue = arrange([...queue, song], settings);
     changed();
-    return sendJson(res, 201, song);
+    return sendJson(res, 201, publicSong(song));
   }
 
-  // ---- Pantalla del DJ (requiere PIN) ----
-  if (parts[1] === 'dj') {
-    if (method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido' });
-    if (!isDj(req)) return sendJson(res, 401, { error: 'PIN incorrecto' });
-    const action = parts[2];
+  if (route.startsWith('dj/')) {
+    if (method !== 'POST') return sendJson(res, 405, { error: 'Método no permitido.' });
+    const action = route.slice(3);
     const b = await readBody(req);
-
-    if (action === 'login') return sendJson(res, 200, { ok: true });
-
-    if (action === 'next') {
-      // fromId evita saltar dos canciones si hay dos pantallas abiertas
-      const current = queue.find((s) => s.status === 'playing');
-      // fromId: null = "solo si no suena nada"; id = "solo si sigue sonando esa"
-      if ('fromId' in b && (current ? current.id : null) !== (b.fromId || null)) {
-        return sendJson(res, 200, current || {});
-      }
-      const next = playNext();
-      changed();
-      return sendJson(res, 200, next || {});
-    }
-
-    const target = queue.find((s) => s.id === b.id);
-    if (action === 'play') {
-      if (!target) return sendJson(res, 404, { error: 'No existe' });
-      queue.forEach((s) => { if (s.status === 'playing') s.status = 'done'; });
-      target.status = 'playing';
-      changed();
-      return sendJson(res, 200, target);
-    }
-    if (action === 'delete') {
-      queue = queue.filter((s) => s.id !== b.id);
-      changed();
+    if (action === 'login' || action === 'setup') return login(req, res, action, b);
+    if (!session(req)) return sendJson(res, 401, { error: 'Inicia sesión en la cabina.' });
+    if (action === 'logout') {
+      sessions.delete(tokenOf(req, 'kq_dj'));
+      setCookie(req, res, 'kq_dj', '', 0);
       return sendJson(res, 200, { ok: true });
     }
-    if (action === 'up') {
-      const waiting = queue.filter((s) => s.status === 'waiting');
-      const i = target ? waiting.indexOf(target) : -1;
-      if (i > 0) {
-        const a = queue.indexOf(waiting[i - 1]);
-        const c = queue.indexOf(target);
-        [queue[a], queue[c]] = [queue[c], queue[a]];
-        changed();
-      }
-      return sendJson(res, 200, { ok: true });
+    if (action === 'settings') {
+      let next;
+      try { next = validateSettings(b); }
+      catch (err) { return sendJson(res, 400, { error: err.message }); }
+      saveJson(SETTINGS_FILE, next);
+      settings = next;
+      queue = arrange(queue, settings);
+      changed();
+      return sendJson(res, 200, settings);
     }
-    if (action === 'reset') {
+    if (['next', 'finish', 'auto'].includes(action)) {
+      const cur = current(queue);
+      // Otra pantalla puede haber avanzado mientras viajaba este evento.
+      if ((cur?.id ?? null) !== b.fromId || (action === 'finish' && !cur)
+          || (action === 'auto' && (cur || resumeAt(queue) > Date.now()))) {
+        return sendJson(res, 200, { skipped: true });
+      }
+      queue = advance(queue, settings, { finish: action === 'finish' });
+    } else if (['play', 'up', 'delete'].includes(action)) {
+      const pending = waiting(queue);
+      const index = pending.findIndex(s => s.id === b.id);
+      if (index < 0) return sendJson(res, 404, { error: 'La canción ya no está en espera.' });
+      if (action === 'play') queue = advance(queue, settings, { target: pending[index] });
+      if (action === 'delete') {
+        queue = arrange(queue.filter(s => s.id !== b.id), settings);
+        if (!waiting(queue).length) queue.forEach(s => delete s.resumeAt);
+      }
+      if (action === 'up' && index > 0) {
+        const song = pending[index];
+        if (pending[index - 1].position != null) pending[index - 1].position = index;
+        song.position = index - 1;
+        queue = arrange(queue, settings);
+      }
+    } else if (action === 'reset') {
       queue = [];
-      changed();
-      return sendJson(res, 200, { ok: true });
+    } else {
+      return sendJson(res, 404, { error: 'Acción no encontrada.' });
     }
-    return sendJson(res, 404, { error: 'Acción no encontrada' });
+    changed();
+    return sendJson(res, 200, { ok: true });
   }
-
-  return sendJson(res, 404, { error: 'Ruta no encontrada' });
+  return sendJson(res, 404, { error: 'Ruta no encontrada.' });
 }
 
-// ---------------- Archivos estáticos ----------------
-const HIDDEN = ['package.json', 'render.yaml', 'readme.md', 'iniciar-karaoke.bat'];
+// ---------------- Archivos públicos ----------------
 function serveStatic(req, res, url) {
-  let rel;
-  try { rel = decodeURIComponent(url.pathname); } catch { rel = '/'; }
-  if (rel === '/' || rel === '') rel = '/index.html';
+  let rel = url.pathname;
+  if (rel === '/') rel = '/index.html';
   if (rel === '/pantalla' || rel === '/dj') rel = '/pantalla.html';
-  const filePath = path.normalize(path.join(ROOT, rel));
-  const base = path.basename(filePath).toLowerCase();
-
-  if (!filePath.startsWith(ROOT) || filePath.startsWith(DATA_DIR) || filePath === __filename ||
-      HIDDEN.includes(base) || filePath.slice(ROOT.length).split(path.sep).some((p) => p.startsWith('.'))) {
-    res.writeHead(403);
-    return res.end('Prohibido');
+  if (!/^\/(?:index\.html|pantalla\.html|manifest(?:-pantalla)?\.json|sw\.js|qr-carta\.png|css\/styles\.css|js\/(?:app|pantalla)\.js|icons\/[\w-]+\.(?:png|svg|ico))$/.test(rel)) {
+    res.writeHead(404);
+    return res.end('No encontrado');
   }
+  if (rel === '/index.html') guestId(req, res);
+  const filePath = path.join(ROOT, rel);
 
   fs.readFile(filePath, (err, content) => {
     if (err) {
@@ -381,7 +430,9 @@ function serveStatic(req, res, url) {
 }
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  let url;
+  try { url = new URL(req.url, 'http://localhost'); }
+  catch { return sendJson(res, 400, { error: 'Dirección no válida.' }); }
   if (url.pathname.startsWith('/api/')) {
     handleApi(req, res, url).catch((err) => {
       console.error(err);
@@ -392,10 +443,17 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  console.log('\n🎤  KARAOKE QR funcionando\n');
-  console.log(`   Pantalla DJ / TV:  http://localhost:${PORT}/pantalla`);
-  if (!IS_CLOUD) getLanIps().forEach((ip) => console.log(`   Celulares (WiFi):  http://${ip}:${PORT}/`));
-  console.log(DJ_PIN ? '   PIN del DJ: activado' : '   Pantalla del DJ: sin PIN (entra directo)');
-  console.log('   Presiona Ctrl+C para detener.\n');
-});
+if (require.main === module) {
+  server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
+    const port = server.address().port;
+    console.log('\nKaraoke QR · http://localhost:' + port + '/pantalla');
+    if (process.platform === 'win32' && process.argv.includes('--abrir') && !IS_CLOUD) {
+      require('node:child_process').execFile('explorer.exe', ['http://localhost:' + port + '/pantalla']);
+    }
+    if (!IS_CLOUD) getLanIps().forEach(ip => console.log('Celulares (WiFi): http://' + ip + ':' + port + '/'));
+    if (!admin && !PASSWORD) console.log(IS_CLOUD
+      ? 'Configura DJ_USER y DJ_PASSWORD para habilitar la cabina.'
+      : 'Crea la cuenta del encargado desde localhost en esta PC.');
+  });
+}
+module.exports = server;

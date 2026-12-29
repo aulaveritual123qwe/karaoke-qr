@@ -7,6 +7,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" http://localhost:8080/pantalla
-node server.js
+node server.js --abrir
 pause

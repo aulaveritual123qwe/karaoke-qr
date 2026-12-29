@@ -1,4 +1,4 @@
-const CACHE_NAME = 'karaoke-qr-pwa-v4';
+const CACHE_NAME = 'karaoke-qr-pwa-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin === self.location.origin && url.pathname.includes('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.includes('/api/')) return;
 
   event.respondWith(
     fetch(req)
