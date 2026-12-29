@@ -288,6 +288,7 @@ async function handleApi(req, res, url) {
       createdAt: Date.now()
     };
     if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return sendJson(res, 400, { error: 'Video no válido' });
+    if (!song.singer) return sendJson(res, 400, { error: 'Escribe tu nombre' });
     if (!song.title) return sendJson(res, 400, { error: 'Falta la canción' });
     queue.push(song);
     changed();

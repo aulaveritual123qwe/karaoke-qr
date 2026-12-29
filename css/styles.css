@@ -930,3 +930,6 @@ html, body {
 
 .idle-text.center { text-align: center; }
 .idle-logo { width: 90px; height: 90px; margin: 0 auto 18px; display: block; filter: drop-shadow(0 6px 20px rgba(230, 30, 42, 0.45)); }
+
+@keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.text-input.shake { animation: shake 0.25s 2; border-color: var(--primary); }

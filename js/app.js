@@ -29,6 +29,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
 
+  // El nombre se recuerda en el celular: solo se escribe la primera vez
+  $('singerName').value = localStorage.getItem(KEYS.SINGER) || '';
+  $('singerName').addEventListener('input', (e) => localStorage.setItem(KEYS.SINGER, e.target.value.trim()));
+
   $('tableForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('tableInput').value.trim();
@@ -125,7 +129,7 @@ function renderQueue() {
           <img class="thumb-sm" src="https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/default.jpg" alt="" loading="lazy" />
           <div class="queue-info">
             <h4>${escapeHtml(s.title)}</h4>
-            <div class="queue-artist">${escapeHtml(who(s) || s.channel)}</div>
+            <div class="queue-artist"><strong>🎤 ${escapeHtml(who(s) || 'Invitado')}</strong></div>
             ${mine ? '<span class="meta-tag accent">Tu pedido</span>' : ''}
           </div>
         </article>`;
@@ -180,12 +184,20 @@ function renderResults() {
 
 // ---------------- Pedir ----------------
 async function requestSong(video, btn) {
+  const singer = $('singerName').value.trim();
+  if (!singer) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('singerName').focus();
+    $('singerName').classList.add('shake');
+    setTimeout(() => $('singerName').classList.remove('shake'), 500);
+    return showToast('Primero escribe tu nombre 🙂');
+  }
   btn.disabled = true;
   try {
     const res = await fetch('./api/songs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...video, table: state.table || '' })
+      body: JSON.stringify({ ...video, singer, table: state.table || '' })
     });
     const song = await res.json();
     if (!res.ok) throw new Error(song.error);
