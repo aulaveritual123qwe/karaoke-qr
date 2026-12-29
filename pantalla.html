@@ -6,7 +6,12 @@
   <meta name="theme-color" content="#0F111A" />
   <meta name="robots" content="noindex" />
   <title>Karaoke QR — Pantalla del DJ</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Karaoke DJ" />
+  <link rel="manifest" href="./manifest-pantalla.json" />
   <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -26,6 +31,23 @@
         <input type="password" id="pinInput" inputmode="numeric" maxlength="12" placeholder="PIN del DJ" required autocomplete="off" />
         <button type="submit" class="btn btn-primary">Entrar</button>
       </form>
+      <p class="tiny-hint">Solo se pide la primera vez en este equipo.</p>
+      <div id="fileWarning" class="alert-banner hidden">
+        <div>
+          <strong>Abriste el archivo directamente</strong>
+          <p>Así no funciona. Abre <b>iniciar-karaoke.bat</b> o entra a la dirección del servidor, por ejemplo <b>http://localhost:8080/pantalla</b> o <b>https://karaoke-qr.onrender.com/pantalla</b>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== Toque para empezar (PIN ya recordado) ========== -->
+  <section id="startView" class="screen-lock hidden">
+    <div class="card lock-card">
+      <img src="./icons/logo-mark.svg" alt="" class="lock-logo" />
+      <h2>Karaoke listo</h2>
+      <p class="muted">Toca para empezar a reproducir las canciones.</p>
+      <button id="startBtn" class="btn btn-primary btn-lg btn-block">▶ Empezar karaoke</button>
     </div>
   </section>
 
@@ -92,6 +114,7 @@
             <button id="qrPrint" class="btn btn-secondary btn-sm" type="button">Imprimir</button>
           </div>
         </div>
+        <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Cerrar sesión de DJ en este equipo</button>
       </details>
     </aside>
   </section>

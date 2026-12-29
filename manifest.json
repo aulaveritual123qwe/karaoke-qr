@@ -2,14 +2,17 @@
   "name": "Karaoke Star QR — Pide tu Canción",
   "short_name": "Karaoke QR",
   "description": "Escanea el código QR de tu mesa y solicita tus canciones favoritas para cantar en vivo.",
-  "start_url": "./index.html",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0F111A",
   "theme_color": "#E61E2A",
   "lang": "es",
-  "categories": ["music", "entertainment"],
+  "categories": [
+    "music",
+    "entertainment"
+  ],
   "icons": [
     {
       "src": "./icons/icon-192.png",
@@ -29,5 +32,6 @@
       "type": "image/png",
       "purpose": "maskable"
     }
-  ]
+  ],
+  "id": "./"
 }

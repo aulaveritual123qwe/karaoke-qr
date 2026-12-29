@@ -14,10 +14,25 @@ const S = {
   lanUrl: null
 };
 
+const PIN_KEY = 'kq_dj_pin';
 const $ = (id) => document.getElementById(id);
 
 document.addEventListener('DOMContentLoaded', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+  // Abierta como archivo suelto (doble clic): no puede funcionar sin el servidor
+  if (location.protocol === 'file:') {
+    $('fileWarning').classList.remove('hidden');
+    $('pinForm').classList.add('hidden');
+    return;
+  }
+
   $('pinForm').addEventListener('submit', login);
+  $('startBtn').addEventListener('click', startKaraoke);
+  $('logoutBtn').addEventListener('click', () => {
+    localStorage.removeItem(PIN_KEY);
+    location.reload();
+  });
   $('nextBtn').addEventListener('click', () => {
     const cur = current();
     goNext(cur ? cur.id : null);
@@ -34,6 +49,21 @@ document.addEventListener('DOMContentLoaded', () => {
   $('qrPrint').addEventListener('click', () => window.print());
 
   fetch('./api/info').then((r) => r.json()).then((i) => { S.lanUrl = i.lanUrl; }).catch(() => {});
+
+  // PIN recordado en este dispositivo: no se vuelve a pedir
+  const saved = localStorage.getItem(PIN_KEY);
+  if (saved) {
+    S.pin = saved;
+    dj('login')
+      .then(() => {
+        $('lockView').classList.add('hidden');
+        $('startView').classList.remove('hidden');
+      })
+      .catch(() => {
+        localStorage.removeItem(PIN_KEY); // el PIN cambió
+        S.pin = '';
+      });
+  }
 });
 
 // ---------------- Login ----------------
@@ -46,7 +76,14 @@ async function login(e) {
     return toast(err.message);
   }
   $('pinInput').value = '';
+  localStorage.setItem(PIN_KEY, S.pin);
   $('lockView').classList.add('hidden');
+  startKaraoke();
+}
+
+// Necesita un toque del usuario para que el navegador deje sonar los videos
+function startKaraoke() {
+  $('startView').classList.add('hidden');
   $('mainView').classList.remove('hidden');
   loadYouTubeApi();
   connectLive();

@@ -1,0 +1,33 @@
+{
+  "name": "Karaoke QR — Pantalla del DJ",
+  "short_name": "Karaoke DJ",
+  "description": "Reproduce en la TV las canciones pedidas, en orden.",
+  "id": "./pantalla",
+  "start_url": "./pantalla",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0F111A",
+  "theme_color": "#0F111A",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

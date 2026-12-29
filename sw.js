@@ -1,8 +1,9 @@
-const CACHE_NAME = 'karaoke-qr-pwa-v3';
+const CACHE_NAME = 'karaoke-qr-pwa-v4';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
   './manifest.json',
+  './manifest-pantalla.json',
   './css/styles.css',
   './js/app.js',
   './pantalla.html',
