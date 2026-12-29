@@ -918,3 +918,12 @@ html, body {
   .idle-qr canvas, .idle-qr img { width: 140px !important; height: 140px !important; }
   .side { max-height: none; }
 }
+
+.tap-overlay {
+  position: absolute; inset: 0; z-index: 5;
+  border: 0; cursor: pointer;
+  background: rgba(15, 17, 26, 0.75);
+  color: #fff; font: inherit; font-size: clamp(1.4rem, 3vw, 2.4rem); font-weight: 700;
+}
+.tap-overlay.hidden { display: none; }
+.screen-lock.hidden { display: none; }

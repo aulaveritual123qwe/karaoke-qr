@@ -22,7 +22,7 @@
 <body class="screen-body">
 
   <!-- ========== Bloqueo con PIN ========== -->
-  <section id="lockView" class="screen-lock">
+  <section id="lockView" class="screen-lock hidden">
     <div class="card lock-card">
       <img src="./icons/logo-mark.svg" alt="" class="lock-logo" />
       <h2>Pantalla del DJ</h2>
@@ -31,23 +31,12 @@
         <input type="password" id="pinInput" inputmode="numeric" maxlength="12" placeholder="PIN del DJ" required autocomplete="off" />
         <button type="submit" class="btn btn-primary">Entrar</button>
       </form>
-      <p class="tiny-hint">Solo se pide la primera vez en este equipo.</p>
       <div id="fileWarning" class="alert-banner hidden">
         <div>
           <strong>Abriste el archivo directamente</strong>
           <p>Así no funciona. Abre <b>iniciar-karaoke.bat</b> o entra a la dirección del servidor, por ejemplo <b>http://localhost:8080/pantalla</b> o <b>https://karaoke-qr.onrender.com/pantalla</b>.</p>
         </div>
       </div>
-    </div>
-  </section>
-
-  <!-- ========== Toque para empezar (PIN ya recordado) ========== -->
-  <section id="startView" class="screen-lock hidden">
-    <div class="card lock-card">
-      <img src="./icons/logo-mark.svg" alt="" class="lock-logo" />
-      <h2>Karaoke listo</h2>
-      <p class="muted">Toca para empezar a reproducir las canciones.</p>
-      <button id="startBtn" class="btn btn-primary btn-lg btn-block">▶ Empezar karaoke</button>
     </div>
   </section>
 
@@ -66,6 +55,9 @@
             <p id="idleUrl" class="idle-url"></p>
           </div>
         </div>
+
+        <!-- El navegador no deja sonar solo: un toque -->
+        <button id="tapOverlay" class="tap-overlay hidden" type="button">🔊 Toca aquí para empezar</button>
 
         <!-- Aviso de error del video -->
         <div id="errorOverlay" class="error-overlay hidden">
@@ -114,7 +106,6 @@
             <button id="qrPrint" class="btn btn-secondary btn-sm" type="button">Imprimir</button>
           </div>
         </div>
-        <button id="logoutBtn" class="btn btn-ghost btn-sm" type="button">Cerrar sesión de DJ en este equipo</button>
       </details>
     </aside>
   </section>

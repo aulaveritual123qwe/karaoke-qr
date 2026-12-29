@@ -22,17 +22,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Abierta como archivo suelto (doble clic): no puede funcionar sin el servidor
   if (location.protocol === 'file:') {
+    $('lockView').classList.remove('hidden');
     $('fileWarning').classList.remove('hidden');
     $('pinForm').classList.add('hidden');
     return;
   }
 
   $('pinForm').addEventListener('submit', login);
-  $('startBtn').addEventListener('click', startKaraoke);
-  $('logoutBtn').addEventListener('click', () => {
-    localStorage.removeItem(PIN_KEY);
-    location.reload();
-  });
+  $('tapOverlay').addEventListener('click', unlockSound);
   $('nextBtn').addEventListener('click', () => {
     const cur = current();
     goNext(cur ? cur.id : null);
@@ -50,20 +47,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
   fetch('./api/info').then((r) => r.json()).then((i) => { S.lanUrl = i.lanUrl; }).catch(() => {});
 
-  // PIN recordado en este dispositivo: no se vuelve a pedir
-  const saved = localStorage.getItem(PIN_KEY);
-  if (saved) {
-    S.pin = saved;
-    dj('login')
-      .then(() => {
-        $('lockView').classList.add('hidden');
-        $('startView').classList.remove('hidden');
-      })
-      .catch(() => {
-        localStorage.removeItem(PIN_KEY); // el PIN cambió
-        S.pin = '';
-      });
-  }
+  // Entra directo. Solo pide PIN si el servidor tiene uno configurado (DJ_PIN).
+  S.pin = localStorage.getItem(PIN_KEY) || '';
+  dj('login')
+    .then(startKaraoke)
+    .catch(() => {
+      localStorage.removeItem(PIN_KEY);
+      S.pin = '';
+      $('lockView').classList.remove('hidden');
+    });
 });
 
 // ---------------- Login ----------------
@@ -81,9 +73,8 @@ async function login(e) {
   startKaraoke();
 }
 
-// Necesita un toque del usuario para que el navegador deje sonar los videos
 function startKaraoke() {
-  $('startView').classList.add('hidden');
+  $('lockView').classList.add('hidden');
   $('mainView').classList.remove('hidden');
   loadYouTubeApi();
   connectLive();
@@ -172,6 +163,7 @@ function loadYouTubeApi() {
           syncPlayer();
         },
         onStateChange: (e) => {
+          if (e.data === YT.PlayerState.PLAYING) $('tapOverlay').classList.add('hidden');
           if (e.data === YT.PlayerState.ENDED) {
             const cur = current();
             goNext(cur ? cur.id : null);
@@ -209,7 +201,18 @@ function syncPlayer() {
     S.loadedSongId = cur.id;
     $('errorOverlay').classList.add('hidden');
     S.player.loadVideoById(cur.videoId);
+    const id = cur.id;
+    setTimeout(() => {
+      // El navegador bloqueó el sonido automático: pedir un toque
+      const st = S.player.getPlayerState();
+      if (S.loadedSongId === id && (st === -1 || st === 5 || st === 2)) $('tapOverlay').classList.remove('hidden');
+    }, 2500);
   }
+}
+
+function unlockSound() {
+  $('tapOverlay').classList.add('hidden');
+  try { S.player.playVideo(); } catch {}
 }
 
 async function goNext(fromId) {

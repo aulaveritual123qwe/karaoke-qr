@@ -6,7 +6,7 @@
    - Sincroniza la cola en vivo entre todos los dispositivos
 
    Uso:    node server.js
-   PIN:    set DJ_PIN=5678 && node server.js   (por defecto 1234)
+   PIN:    sin PIN por defecto. Para exigir uno: set DJ_PIN=5678 && node server.js
    Puerto: set PORT=3000 && node server.js    (por defecto 8080)
    ========================================================= */
 
@@ -16,7 +16,7 @@ const path = require('path');
 const os = require('os');
 
 const PORT = Number(process.env.PORT) || 8080;
-const DJ_PIN = String(process.env.DJ_PIN || '1234');
+const DJ_PIN = String(process.env.DJ_PIN || '').trim(); // vacío = sin PIN
 const YT_KEY = process.env.YOUTUBE_API_KEY || '';
 const IS_CLOUD = Boolean(process.env.RENDER || process.env.RAILWAY_ENVIRONMENT || process.env.FLY_APP_NAME || process.env.NODE_ENV === 'production');
 const MAX_QUEUE = 300;
@@ -200,6 +200,7 @@ setInterval(() => {
 // PIN: tras 8 intentos fallidos en 15 min, esa IP queda bloqueada un rato
 const pinFails = new Map();
 function isDj(req) {
+  if (!DJ_PIN) return true; // sin PIN configurado: la pantalla entra directo
   const ip = clientIp(req);
   const f = pinFails.get(ip);
   if (f && f.count >= 8 && Date.now() < f.until) return false;
@@ -395,10 +396,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('\n🎤  KARAOKE QR funcionando\n');
   console.log(`   Pantalla DJ / TV:  http://localhost:${PORT}/pantalla`);
   if (!IS_CLOUD) getLanIps().forEach((ip) => console.log(`   Celulares (WiFi):  http://${ip}:${PORT}/`));
-  if (IS_CLOUD) {
-    console.log(process.env.DJ_PIN ? '   PIN del DJ: configurado ✔' : '   ⚠ ATENCIÓN: define la variable DJ_PIN, se está usando 1234');
-  } else {
-    console.log(`\n   PIN del DJ:  ${DJ_PIN}`);
-  }
+  console.log(DJ_PIN ? '   PIN del DJ: activado' : '   Pantalla del DJ: sin PIN (entra directo)');
   console.log('   Presiona Ctrl+C para detener.\n');
 });
