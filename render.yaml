@@ -1,0 +1,12 @@
+# Configuración para Render.com (plan gratuito)
+services:
+  - type: web
+    name: karaoke-qr
+    runtime: node
+    plan: free
+    buildCommand: "echo sin dependencias"
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: DJ_PIN
+        sync: false   # Render te pedirá escribir tu PIN secreto al crear el servicio

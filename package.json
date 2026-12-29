@@ -1,0 +1,13 @@
+{
+  "name": "karaoke-qr",
+  "version": "1.0.0",
+  "description": "Karaoke QR: pide canciones desde tu mesa y sincroniza con la cabina del DJ",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
