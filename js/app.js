@@ -28,8 +28,6 @@ document.addEventListener('DOMContentLoaded', () => {
     history.replaceState(null, '', location.pathname); // limpia la URL
   }
 
-  $('singerName').value = localStorage.getItem(KEYS.SINGER) || '';
-  $('singerName').addEventListener('change', (e) => localStorage.setItem(KEYS.SINGER, e.target.value.trim()));
 
   $('tableForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -96,7 +94,7 @@ function renderQueue() {
 
   $('nowPlayingTable').textContent = playing && playing.table ? playing.table : 'En vivo';
   $('nowPlayingTitle').textContent = playing ? playing.title : 'Escenario libre';
-  $('nowPlayingSinger').textContent = playing ? `🎤 ${playing.singer}` : '¡Pide una canción y sube a cantar!';
+  $('nowPlayingSinger').textContent = playing ? `🎤 ${who(playing) || '¡A cantar!'}` : '¡Pide una canción y sube a cantar!';
 
   $('queueStats').textContent = `${waiting.length} ${waiting.length === 1 ? 'canción' : 'canciones'} en espera`;
 
@@ -127,7 +125,7 @@ function renderQueue() {
           <img class="thumb-sm" src="https://i.ytimg.com/vi/${encodeURIComponent(s.videoId)}/default.jpg" alt="" loading="lazy" />
           <div class="queue-info">
             <h4>${escapeHtml(s.title)}</h4>
-            <div class="queue-artist"><strong>${escapeHtml(s.singer)}</strong>${s.table ? ' · ' + escapeHtml(s.table) : ''}</div>
+            <div class="queue-artist">${escapeHtml(who(s) || s.channel)}</div>
             ${mine ? '<span class="meta-tag accent">Tu pedido</span>' : ''}
           </div>
         </article>`;
@@ -182,20 +180,12 @@ function renderResults() {
 
 // ---------------- Pedir ----------------
 async function requestSong(video, btn) {
-  const singer = $('singerName').value.trim();
-  if (!singer) {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    $('singerName').focus();
-    return showToast('Primero escribe tu nombre');
-  }
-  localStorage.setItem(KEYS.SINGER, singer);
-
   btn.disabled = true;
   try {
     const res = await fetch('./api/songs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...video, singer, table: state.table || '' })
+      body: JSON.stringify({ ...video, table: state.table || '' })
     });
     const song = await res.json();
     if (!res.ok) throw new Error(song.error);
@@ -213,6 +203,9 @@ async function requestSong(video, btn) {
 }
 
 // ---------------- Utilidades ----------------
+// "Nombre · Mesa" si existen (ahora son opcionales)
+const who = (s) => [s.singer, s.table].filter(Boolean).join(' · ');
+
 let toastTimer;
 function showToast(msg) {
   const el = $('toast');

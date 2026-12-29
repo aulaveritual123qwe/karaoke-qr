@@ -112,8 +112,8 @@ function render() {
   const cur = current();
   const list = waiting();
 
-  $('nowSinger').textContent = cur ? `🎤 ${cur.singer}${cur.table ? ' · ' + cur.table : ''}` : '—';
-  $('nowTitle').textContent = cur ? cur.title : list.length ? 'Preparando…' : 'Esperando canciones';
+  $('nowSinger').textContent = cur ? cur.title : '—';
+  $('nowTitle').textContent = cur ? (who(cur) || '🎤 ¡A cantar!') : list.length ? 'Preparando…' : 'Esperando canciones';
   $('waitCount').textContent = list.length;
   $('idleOverlay').classList.toggle('hidden', !!cur);
   $('nextBtn').disabled = !cur && !list.length;
@@ -128,8 +128,8 @@ function render() {
       <article class="side-item">
         <div class="queue-pos">${i + 1}</div>
         <div class="side-info">
-          <strong>${esc(s.singer)}${s.table ? ` <span class="muted">· ${esc(s.table)}</span>` : ''}</strong>
-          <span>${esc(s.title)}</span>
+          <strong>${esc(s.title)}</strong>
+          <span>${esc(who(s) || s.channel)}</span>
         </div>
         <div class="side-actions">
           <button class="icon-mini" title="Reproducir ahora" data-act="play" data-id="${esc(s.id)}">▶</button>
@@ -255,6 +255,8 @@ function downloadQr() {
 }
 
 // ---------------- Utilidades ----------------
+const who = (s) => [s.singer, s.table].filter(Boolean).join(' · ');
+
 let toastTimer;
 function toast(msg) {
   const el = $('toast');
