@@ -98,7 +98,7 @@ async function fixture(t, env = {}) {
     });
     return { status: res.status, data: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] };
   }
-  return { api, restart };
+  return { api, restart, port: () => server.address().port };
 }
 
 const song = i => ({ singer: 'Alex', title: 'Prueba ' + i, videoId: 'prueba0000' + i });
@@ -235,4 +235,62 @@ test('Cabina: el pedido nuevo arranca aunque todavía se esté confirmando el fi
   syncPlayer();
   assert.deepEqual(calls.map(c => c.action), ['finish', 'auto']);
   assert.equal(calls[1].body.fromId, null);
+});
+
+test('Filtro de groserías', () => {
+  const { hasBadWords } = require('./filtro');
+  for (const bad of ['eres un pendejo', 'p.u.t.a', 'PUTAAA', 'm1erda', 'coño']) assert.ok(hasBadWords(bad), bad);
+  for (const ok of ['Para Luis, ¡feliz cumple! 🎉', 'Saludos a la mesa 4', 'computadora', 'disputa', 'Hércules']) {
+    assert.ok(!hasBadWords(ok), ok);
+  }
+});
+
+test('Dedicatoria con la canción', async t => {
+  const { api } = await fixture(t);
+  const ok = await api('songs', { ...song(1), dedication: '  Para Luis, feliz cumple  ' });
+  assert.equal(ok.status, 201);
+  assert.equal((await api('queue')).data[0].dedication, 'Para Luis, feliz cumple');
+  assert.equal((await api('songs', { ...song(2), dedication: 'para el pendejo' })).status, 400);
+  const plain = await api('songs', song(3));
+  assert.ok(!('dedication' in plain.data));
+});
+
+// Lee el primer evento "room" que recibe una conexión
+async function room(port, cookie = '') {
+  const res = await fetch('http://127.0.0.1:' + port + '/api/events', { headers: { cookie } });
+  const reader = res.body.getReader();
+  let text = '';
+  while (!text.includes('\n\n')) text += new TextDecoder().decode((await reader.read()).value);
+  reader.cancel();
+  return JSON.parse(text.split('\n').find(l => l.startsWith('data: ')).slice(6));
+}
+
+test('Saludos: esperan al DJ, solo la cabina los ve y luego salen en la TV', async t => {
+  const { api, port } = await fixture(t, { DJ_PASSWORD: credentials.password, DJ_USER: credentials.username });
+  assert.equal((await api('greetings', { from: '', text: 'Hola' })).status, 400);
+  assert.equal((await api('greetings', { from: 'Ana', text: 'eres un pendejo' })).status, 400);
+  const sent = await api('greetings', { from: 'Ana', table: 'Mesa 4', text: '¡Saludos a todos!' });
+  assert.equal(sent.status, 201);
+  assert.equal(sent.data.status, 'pending');
+  await api('greetings', { from: 'Ana', text: 'Otro saludo' }, sent.cookie);
+  assert.equal((await api('greetings', { from: 'Ana', text: 'Tercero' }, sent.cookie)).status, 409);
+
+  const guest = await room(port(), sent.cookie);
+  assert.equal(guest.pendingGreetings, undefined);
+  assert.deepEqual(guest.greetings, []);
+  assert.equal(guest.myGreetings.length, 2);
+
+  assert.equal((await api('dj/greeting-approve', { id: sent.data.id })).status, 401);
+  const dj = (await api('dj/login', credentials)).cookie;
+  const booth = await room(port(), dj);
+  assert.equal(booth.pendingGreetings.length, 2);
+  assert.ok(booth.pendingGreetings.every(g => !('owner' in g)));
+
+  assert.equal((await api('dj/greeting-approve', { id: sent.data.id }, dj)).status, 200);
+  const other = booth.pendingGreetings.find(g => g.id !== sent.data.id);
+  assert.equal((await api('dj/greeting-delete', { id: other.id }, dj)).status, 200);
+  const tv = await room(port());
+  assert.deepEqual(tv.greetings, [{ id: sent.data.id, from: 'Ana', table: 'Mesa 4', text: '¡Saludos a todos!' }]);
+  const mine = await room(port(), sent.cookie);
+  assert.deepEqual(mine.myGreetings.map(g => g.status), ['approved']);
 });

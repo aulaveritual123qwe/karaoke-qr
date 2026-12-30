@@ -7,6 +7,7 @@ const os = require('node:os');
 const crypto = require('node:crypto');
 const scrypt = require('node:util').promisify(crypto.scrypt);
 const { defaults, validateSettings, current, waiting, resumeAt, arrange, advance } = require('./turnos');
+const { hasBadWords } = require('./filtro');
 
 const PORT = Number(process.env.PORT ?? 8080);
 const PASSWORD = process.env.DJ_PASSWORD || (process.env.DJ_PIN || '').trim();
@@ -20,6 +21,10 @@ const DATA_DIR = process.env.KARAOKE_DATA_DIR || path.join(ROOT, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'queue.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 const ADMIN_FILE = path.join(DATA_DIR, 'admin.json');
+const GREETINGS_FILE = path.join(DATA_DIR, 'greetings.json');
+const GREETING_ON_TV_MS = 30 * 60000;   // un saludo aprobado se ve 30 min en la TV
+const GREETING_PENDING_MS = 2 * 3600000; // sin revisar, se descarta a las 2 h
+const MAX_PENDING_GREETINGS = 100;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -46,6 +51,19 @@ function saveJson(file, data) {
 let admin = PASSWORD ? null : readJson(ADMIN_FILE, null);
 let settings = validateSettings(readJson(SETTINGS_FILE, defaults));
 let queue = arrange(readJson(DATA_FILE, []), settings);
+let greetings = readJson(GREETINGS_FILE, []);
+
+// Quita saludos vencidos. Devuelve true si cambió algo.
+function pruneGreetings(now = Date.now()) {
+  const before = greetings.length;
+  greetings = greetings.filter(g => g.status === 'approved'
+    ? now - g.approvedAt < GREETING_ON_TV_MS
+    : now - g.createdAt < GREETING_PENDING_MS);
+  return greetings.length !== before;
+}
+pruneGreetings();
+
+const publicGreeting = ({ id, from, table, text }) => ({ id, from, table, text });
 
 function publicSong({ owner, streak, resumeAt, position, ...song }) {
   return song;
@@ -62,9 +80,17 @@ function broadcast(audience = clients) {
     ids.get(s.owner).push(s.id);
   }
   const state = { settings, resumeAt: resumeAt(queue), now: Date.now() };
+  const onTv = greetings.filter(g => g.status === 'approved')
+    .sort((a, b) => a.approvedAt - b.approvedAt).slice(-10).map(publicGreeting);
+  const pending = greetings.filter(g => g.status === 'pending').map(publicGreeting);
   const payload = 'data: ' + JSON.stringify(queue.map(publicSong)) + '\n\n';
-  for (const [res, guest] of audience) {
-    const info = { ...state, myIds: ids.get(guest) || [] };
+  for (const [res, { guest, token }] of audience) {
+    const info = {
+      ...state, myIds: ids.get(guest) || [], greetings: onTv,
+      myGreetings: greetings.filter(g => g.owner === guest).map(g => ({ id: g.id, text: g.text, status: g.status }))
+    };
+    // Solo la cabina con sesión ve los saludos por aprobar.
+    if (isDjToken(token)) info.pendingGreetings = pending;
     res.write('event: room\ndata: ' + JSON.stringify(info) + '\n\n' + payload);
   }
 }
@@ -73,6 +99,16 @@ function changed() {
   saveJson(DATA_FILE, queue);
   broadcast();
 }
+
+function greetingsChanged() {
+  pruneGreetings();
+  saveJson(GREETINGS_FILE, greetings);
+  broadcast();
+}
+
+setInterval(() => {
+  if (pruneGreetings()) greetingsChanged();
+}, 60000).unref();
 
 setInterval(() => {
   for (const res of clients.keys()) res.write(': ping\n\n');
@@ -235,9 +271,13 @@ function canSetup(req) {
     && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(req.headers.host);
 }
 
-function session(req) {
-  const entry = sessions.get(tokenOf(req, 'kq_dj'));
+function isDjToken(token) {
+  const entry = token && sessions.get(token);
   return entry && entry.expires > Date.now() ? entry : null;
+}
+
+function session(req) {
+  return isDjToken(tokenOf(req, 'kq_dj'));
 }
 setInterval(() => {
   for (const [key, entry] of sessions) if (entry.expires <= Date.now()) sessions.delete(key);
@@ -300,8 +340,9 @@ async function handleApi(req, res, url) {
     if (clients.size >= MAX_SSE_CLIENTS) return sendJson(res, 503, { error: 'Demasiadas conexiones' });
     const guest = guestId(req, res);
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
-    clients.set(res, guest);
-    broadcast([[res, guest]]);
+    const client = { guest, token: tokenOf(req, 'kq_dj') };
+    clients.set(res, client);
+    broadcast([[res, client]]);
     res.on('close', () => clients.delete(res));
     return;
   }
@@ -337,8 +378,13 @@ async function handleApi(req, res, url) {
       table: clip(b.table, 24), singer: clip(b.singer, 30),
       title: clip(b.title, 120), channel: clip(b.channel, 60),
       videoId: clip(b.videoId, 12), duration: clip(b.duration, 10),
+      dedication: clip(b.dedication, 80),
       status: 'waiting', createdAt: Date.now()
     };
+    if (!song.dedication) delete song.dedication;
+    if (hasBadWords(song.singer) || hasBadWords(song.dedication)) {
+      return sendJson(res, 400, { error: 'Tu nombre o dedicatoria tiene palabras no permitidas.' });
+    }
     if (!/^[A-Za-z0-9_-]{11}$/.test(song.videoId)) return sendJson(res, 400, { error: 'Video no válido.' });
     if (!song.singer || !song.title) return sendJson(res, 400, { error: 'Falta el nombre o la canción.' });
     if (pending.some(s => s.owner === guest && s.videoId === song.videoId)) {
@@ -347,6 +393,31 @@ async function handleApi(req, res, url) {
     queue = arrange([...queue, song], settings);
     changed();
     return sendJson(res, 201, publicSong(song));
+  }
+
+  // Mandar saludo: queda esperando que el DJ lo apruebe
+  if (method === 'POST' && route === 'greetings') {
+    const guest = guestId(req, res);
+    const b = await readBody(req);
+    const g = {
+      id: crypto.randomUUID(), owner: guest,
+      from: clip(b.from, 30), table: clip(b.table, 24),
+      text: clip(b.text, 80).replace(/\s+/g, ' '),
+      status: 'pending', createdAt: Date.now()
+    };
+    if (!g.from) return sendJson(res, 400, { error: 'Escribe tu nombre.' });
+    if (g.text.length < 3) return sendJson(res, 400, { error: 'Escribe tu saludo.' });
+    if (hasBadWords(g.from) || hasBadWords(g.text)) return sendJson(res, 400, { error: 'Tu saludo tiene palabras no permitidas.' });
+    pruneGreetings();
+    const pending = greetings.filter(x => x.status === 'pending');
+    if (pending.filter(x => x.owner === guest).length >= 2) {
+      return sendJson(res, 409, { error: 'Ya tienes saludos esperando. Espera a que el DJ los revise.' });
+    }
+    if (pending.length >= MAX_PENDING_GREETINGS) return sendJson(res, 503, { error: 'Hay muchos saludos. Intenta en un rato.' });
+    if (rateLimited('greeting', guest, 4, 5 * 60000)) return sendJson(res, 429, { error: 'Espera unos minutos antes de mandar otro saludo.' });
+    greetings.push(g);
+    greetingsChanged();
+    return sendJson(res, 201, { id: g.id, text: g.text, status: g.status });
   }
 
   if (route.startsWith('dj/')) {
@@ -369,6 +440,14 @@ async function handleApi(req, res, url) {
       queue = arrange(queue, settings);
       changed();
       return sendJson(res, 200, settings);
+    }
+    if (action === 'greeting-approve' || action === 'greeting-delete') {
+      const g = greetings.find(x => x.id === b.id);
+      if (!g) return sendJson(res, 404, { error: 'Ese saludo ya no está.' });
+      if (action === 'greeting-delete') greetings = greetings.filter(x => x !== g);
+      else if (g.status === 'pending') Object.assign(g, { status: 'approved', approvedAt: Date.now() });
+      greetingsChanged();
+      return sendJson(res, 200, { ok: true });
     }
     if (['next', 'finish', 'auto'].includes(action)) {
       const cur = current(queue);

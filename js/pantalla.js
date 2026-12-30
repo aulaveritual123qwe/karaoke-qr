@@ -3,7 +3,8 @@ const S = {
   queue: [], player: null, playerReady: false, loadedSongId: null,
   lanUrl: null, settings: null, connected: false, resumeAt: 0,
   access: 'login', inFlight: new Set(), finishing: null, started: false,
-  retryAfter: 0, apiFailed: false, errorId: null, skipAfter: 0
+  retryAfter: 0, apiFailed: false, errorId: null, skipAfter: 0,
+  greetings: [], pendingGreetings: [], tickerKey: ''
 };
 
 const $ = (id) => document.getElementById(id);
@@ -154,6 +155,11 @@ function connectLive() {
     const room = JSON.parse(ev.data);
     S.settings = room.settings;
     S.resumeAt = room.resumeAt ? Date.now() + room.resumeAt - room.now : 0;
+    const before = S.pendingGreetings.length;
+    S.greetings = room.greetings || [];
+    S.pendingGreetings = room.pendingGreetings || [];
+    if (S.pendingGreetings.length > before) toast('💬 Nuevo saludo por aprobar');
+    renderGreetings();
   });
   events.onerror = () => { S.connected = false; render(); };
   events.onmessage = (ev) => {
@@ -173,6 +179,9 @@ function render() {
   $('orderLabel').textContent = rotation ? 'Rondas de ' + perTurn + (perTurn === 1 ? ' canción' : ' canciones') : 'Por orden de pedido';
   $('nowSinger').textContent = cur ? who(cur) : list.length ? who(list[0]) : 'Escenario libre';
   $('nowTitle').textContent = cur?.title || list[0]?.title || 'Esperando canciones';
+  const ded = (cur || list[0])?.dedication || '';
+  $('nowDedication').textContent = ded ? '💌 ' + ded : '';
+  $('nowDedication').classList.toggle('hidden', !ded);
   $('stageLabel').textContent = cur ? 'CANTANDO' : list.length ? 'SIGUE' : 'EN VIVO';
   $('waitCount').textContent = list.length;
   $('idleOverlay').classList.toggle('hidden', !!cur && S.playerReady);
@@ -191,6 +200,7 @@ function render() {
         <div class="side-info">
           <strong>${esc(who(s) || 'Invitado')}</strong>
           <span>${esc(s.title)}</span>
+          ${s.dedication ? `<em class="side-dedication">💌 ${esc(s.dedication)}</em>` : ''}
         </div>
         <div class="side-actions">
           <button class="icon-mini" title="Reproducir ahora" data-act="play" data-id="${esc(s.id)}">▶</button>
@@ -206,6 +216,59 @@ function render() {
       const act = btn.dataset.act;
       if (act === 'delete' && !confirm('¿Quitar esta canción de la cola?')) return;
       dj(act, { id: btn.dataset.id }).catch((err) => toast(err.message));
+    })
+  );
+}
+
+// ---------------- Saludos ----------------
+const greetFrom = (g) => [g.from, g.table].filter(Boolean).join(' · ');
+
+function renderGreetings() {
+  // Cinta en la TV: solo se reinicia si cambian los saludos
+  const key = S.greetings.map((g) => g.id).join(',');
+  if (key !== S.tickerKey) {
+    S.tickerKey = key;
+    const text = $('tickerText');
+    text.innerHTML = S.greetings
+      .map((g) => `<span class="ticker-item"><b>${esc(greetFrom(g))}:</b> ${esc(g.text)}</span>`).join('');
+    const chars = S.greetings.reduce((n, g) => n + g.text.length + greetFrom(g).length + 6, 0);
+    text.style.animation = 'none';
+    void text.offsetWidth; // reinicia la animación
+    text.style.animation = '';
+    text.style.animationDuration = Math.max(12, chars * 0.22) + 's';
+    $('ticker').classList.toggle('hidden', !S.greetings.length);
+  }
+
+  // Panel del DJ
+  const pending = S.pendingGreetings;
+  $('greetPanel').classList.toggle('hidden', !pending.length && !S.greetings.length);
+  $('greetPendingCount').textContent = pending.length;
+  $('greetPendingList').innerHTML = pending.length ? pending.map((g) => `
+    <article class="side-item greet-item">
+      <div class="side-info">
+        <strong>${esc(greetFrom(g))}</strong>
+        <span>${esc(g.text)}</span>
+      </div>
+      <div class="side-actions">
+        <button class="icon-mini ok" title="Aprobar y mostrar en la TV" data-greet="greeting-approve" data-id="${esc(g.id)}">✓</button>
+        <button class="icon-mini danger" title="Rechazar" data-greet="greeting-delete" data-id="${esc(g.id)}">✕</button>
+      </div>
+    </article>`).join('') : '<p class="muted">No hay saludos por revisar.</p>';
+  $('greetLiveWrap').classList.toggle('hidden', !S.greetings.length);
+  $('greetLiveList').innerHTML = S.greetings.map((g) => `
+    <article class="side-item greet-item">
+      <div class="side-info">
+        <strong>${esc(greetFrom(g))}</strong>
+        <span>${esc(g.text)}</span>
+      </div>
+      <div class="side-actions">
+        <button class="icon-mini danger" title="Quitar de la TV" data-greet="greeting-delete" data-id="${esc(g.id)}">✕</button>
+      </div>
+    </article>`).join('');
+  $('greetPanel').querySelectorAll('[data-greet]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      btn.disabled = true;
+      dj(btn.dataset.greet, { id: btn.dataset.id }).catch((err) => { btn.disabled = false; toast(err.message); });
     })
   );
 }

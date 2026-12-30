@@ -14,6 +14,7 @@ const state = {
   mineOnly: false,
   queue: [],
   myIds: [],
+  myGreetings: [],
   view: 'search',
   results: []
 };
@@ -29,8 +30,21 @@ document.addEventListener('DOMContentLoaded', () => {
   if (mesa) setTable(mesa);
 
   // El nombre se recuerda en el celular: solo se escribe la primera vez
-  $('singerName').value = localStorage.getItem(KEYS.SINGER) || '';
-  $('singerName').addEventListener('input', (e) => localStorage.setItem(KEYS.SINGER, e.target.value.trim()));
+  // Un solo nombre para pedir y para saludar
+  const savedName = localStorage.getItem(KEYS.SINGER) || '';
+  for (const id of ['singerName', 'greetName']) {
+    $(id).value = savedName;
+    $(id).addEventListener('input', (e) => {
+      const v = e.target.value;
+      localStorage.setItem(KEYS.SINGER, v.trim());
+      for (const other of ['singerName', 'greetName']) if (other !== id) $(other).value = v;
+    });
+  }
+
+  $('greetText').addEventListener('input', () => {
+    $('greetCount').textContent = $('greetText').value.length + ' / 80';
+  });
+  $('greetForm').addEventListener('submit', sendGreeting);
 
   $('tableForm').addEventListener('submit', (e) => {
     e.preventDefault();
@@ -90,9 +104,11 @@ function switchView(view) {
 function connectLive() {
   const events = new EventSource('./api/events');
   events.addEventListener('room', (ev) => {
-    const { settings, myIds } = JSON.parse(ev.data);
+    const { settings, myIds, myGreetings } = JSON.parse(ev.data);
     state.settings = settings;
     state.myIds = myIds;
+    state.myGreetings = myGreetings || [];
+    renderGreetings();
   });
   events.onmessage = (ev) => {
     state.queue = JSON.parse(ev.data);
@@ -184,6 +200,7 @@ function renderQueue() {
           <div class="queue-info">
             <h4>${escapeHtml(s.title)}</h4>
             <div class="queue-artist"><strong>${escapeHtml(who(s) || 'Invitado')}</strong></div>
+            ${s.dedication ? `<div class="queue-dedication">💌 ${escapeHtml(s.dedication)}</div>` : ''}
             ${mine ? '<span class="meta-tag accent">Tu pedido</span>' : ''}
           </div>
         </article>`;
@@ -253,12 +270,13 @@ async function requestSong(video, btn) {
     const res = await fetch('./api/songs', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...video, singer, table: state.table || '' })
+      body: JSON.stringify({ ...video, singer, table: state.table || '', dedication: $('dedication').value.trim() })
     });
     const song = await res.json();
     if (!res.ok) throw new Error(song.error);
 
     if (!state.myIds.includes(song.id)) state.myIds.push(song.id);
+    $('dedication').value = '';
     renderQueue();
     if (navigator.vibrate) navigator.vibrate(60);
     showToast('Pedido enviado. Mira tu turno en la cola.');
@@ -268,6 +286,50 @@ async function requestSong(video, btn) {
     delete btn.dataset.sending;
     updateAvailability();
   }
+}
+
+// ---------------- Saludos ----------------
+async function sendGreeting(e) {
+  e.preventDefault();
+  const from = $('greetName').value.trim();
+  const text = $('greetText').value.trim();
+  if (!from) { $('greetName').focus(); return showToast('Primero escribe tu nombre'); }
+  if (text.length < 3) { $('greetText').focus(); return showToast('Escribe tu saludo'); }
+  $('greetSend').disabled = true;
+  try {
+    const res = await fetch('./api/greetings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from, text, table: state.table || '' })
+    });
+    const g = await res.json();
+    if (!res.ok) throw new Error(g.error);
+    if (!state.myGreetings.some(x => x.id === g.id)) state.myGreetings.push(g);
+    $('greetText').value = '';
+    $('greetCount').textContent = '0 / 80';
+    renderGreetings();
+    if (navigator.vibrate) navigator.vibrate(60);
+    showToast('¡Enviado! Saldrá en la TV cuando el DJ lo apruebe.');
+  } catch (err) {
+    showToast(err.message || 'No se pudo enviar. Intenta de nuevo.');
+  } finally {
+    $('greetSend').disabled = false;
+  }
+}
+
+function renderGreetings() {
+  const list = $('myGreetings');
+  if (!state.myGreetings.length) {
+    list.innerHTML = '<div class="empty-state"><p>Todavía no mandaste saludos.</p></div>';
+    return;
+  }
+  list.innerHTML = state.myGreetings.slice().reverse().map((g) => `
+    <article class="queue-card greet-card">
+      <div class="queue-info">
+        <h4>${escapeHtml(g.text)}</h4>
+        <span class="meta-tag ${g.status === 'approved' ? 'accent' : ''}">${g.status === 'approved' ? '✓ En la TV' : '⏳ Esperando al DJ'}</span>
+      </div>
+    </article>`).join('');
 }
 
 // ---------------- Utilidades ----------------

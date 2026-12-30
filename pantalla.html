@@ -74,6 +74,12 @@
         <!-- El navegador no deja sonar solo: un toque -->
         <button id="tapOverlay" class="tap-overlay hidden" type="button">🔊 Toca aquí para empezar</button>
 
+        <!-- Saludos aprobados: pasan como cinta sobre el video -->
+        <div id="ticker" class="ticker hidden" aria-live="polite">
+          <span class="ticker-label">💬 Saludos</span>
+          <div class="ticker-track"><div id="tickerText" class="ticker-text"></div></div>
+        </div>
+
         <!-- Aviso de error del video -->
         <div id="errorOverlay" class="error-overlay hidden">
           <p>Este video no permite reproducirse aquí 😕</p>
@@ -87,6 +93,7 @@
           <div>
             <h2 id="nowSinger">—</h2>
             <p id="nowTitle" class="muted">Esperando canciones</p>
+            <p id="nowDedication" class="now-dedication hidden"></p>
           </div>
         </div>
         <div class="stage-controls">
@@ -98,6 +105,18 @@
     </div>
 
     <aside class="side">
+      <div id="greetPanel" class="greet-panel hidden">
+        <div class="side-head">
+          <h3>Saludos por aprobar</h3>
+          <span id="greetPendingCount" class="chip-table">0</span>
+        </div>
+        <div id="greetPendingList" class="side-list"></div>
+        <div id="greetLiveWrap" class="hidden">
+          <p class="muted greet-live-title">En la TV ahora</p>
+          <div id="greetLiveList" class="side-list"></div>
+        </div>
+      </div>
+
       <div class="side-head">
         <h3>Siguen</h3>
         <span id="waitCount" class="chip-table">0</span>

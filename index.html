@@ -65,6 +65,9 @@
         <label for="singerName" class="field-label">Tu nombre</label>
         <input type="text" id="singerName" class="text-input" placeholder="¿Quién va a cantar?" maxlength="30" autocomplete="name" />
 
+        <label for="dedication" class="field-label">Dedicatoria <span class="optional">(opcional)</span></label>
+        <input type="text" id="dedication" class="text-input" placeholder="Ej. Para Luis, ¡feliz cumple! 🎉" maxlength="80" autocomplete="off" />
+
         <form id="searchForm" class="search-row">
           <div class="search-box">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -81,7 +84,27 @@
       <div id="results" aria-live="polite" class="results-list"></div>
     </section>
 
-    <!-- ========== 3. COLA ========== -->
+    <!-- ========== 3. SALUDOS ========== -->
+    <section id="view-greetings" class="view" aria-label="Mandar saludo">
+      <div class="search-intro">
+        <h2>Manda un saludo 💬</h2>
+        <p class="muted">Sale en la TV cuando el DJ lo aprueba.</p>
+      </div>
+      <form id="greetForm" class="card search-card">
+        <label for="greetName" class="field-label">Tu nombre</label>
+        <input type="text" id="greetName" class="text-input" placeholder="¿Quién lo manda?" maxlength="30" autocomplete="name" required />
+        <label for="greetText" class="field-label">Tu saludo</label>
+        <textarea id="greetText" class="text-input greet-text" rows="3" maxlength="80" placeholder="Ej. ¡Saludos a los de la mesa 4! 🎉" required></textarea>
+        <div class="request-line">
+          <span id="greetCount" class="muted">0 / 80</span>
+          <button id="greetSend" type="submit" class="btn btn-primary">Enviar saludo</button>
+        </div>
+      </form>
+      <div class="queue-header"><h3>Tus saludos</h3></div>
+      <div id="myGreetings" class="queue-list"></div>
+    </section>
+
+    <!-- ========== 4. COLA ========== -->
     <section id="view-queue" class="view" aria-label="Cola de canciones">
       <div class="now-playing-card">
         <div class="now-playing-top">
@@ -111,10 +134,14 @@
     </section>
   </main>
 
-  <nav class="bottom-nav two" aria-label="Navegación">
+  <nav class="bottom-nav three" aria-label="Navegación">
     <button class="nav-item active" data-view="search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
       <span>Buscar</span>
+    </button>
+    <button class="nav-item" data-view="greetings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>Saludos</span>
     </button>
     <button class="nav-item" data-view="queue">
       <span class="nav-icon-wrap">
